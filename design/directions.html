@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCRUM WALLET — デザイン叩き台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=IBM+Plex+Mono:wght@400;500&family=BIZ+UDPMincho:wght@400;700&family=BIZ+UDPGothic:wght@400;700&family=M+PLUS+1+Code:wght@400;500&family=Zen+Maru+Gothic:wght@500;700&family=Spline+Sans+Mono:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* ページ自体は無色に近く保ち、各案の色だけが目に入るようにする */
+  :root { --page:#ECEDEF; --ink:#1A1C20; --muted:#6B6F78; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--page); color:var(--ink); font-family:"IBM Plex Sans JP", system-ui, sans-serif; line-height:1.6; }
+  .intro { max-width:1080px; margin:0 auto; padding:48px 20px 16px; }
+  .intro h1 { font-size:22px; letter-spacing:.04em; }
+  .intro p { color:var(--muted); font-size:14px; margin-top:6px; max-width:60ch; }
+
+  .plate { max-width:1080px; margin:24px auto; padding:0 20px; }
+  .plate-inner { background:#fff; border-radius:6px; display:grid; grid-template-columns: 1fr 360px; gap:40px; padding:36px; }
+  @media (max-width:860px){ .plate-inner { grid-template-columns:1fr; padding:24px 18px; } .phone { margin:0 auto; } }
+
+  .tag { font-size:12px; color:var(--muted); letter-spacing:.12em; }
+  .plate h2 { font-size:28px; margin:4px 0 10px; letter-spacing:.02em; }
+  .concept { font-size:14.5px; max-width:52ch; }
+  .sig { margin-top:14px; font-size:13.5px; padding:10px 12px; border-left:3px solid var(--ink); background:#F6F7F8; max-width:52ch; }
+  .sig b { display:block; font-size:11px; letter-spacing:.12em; color:var(--muted); }
+
+  .swatches { display:grid; grid-template-columns:repeat(auto-fill, minmax(118px,1fr)); gap:10px; margin-top:22px; }
+  .sw { border:1px solid #E2E4E8; border-radius:4px; overflow:hidden; font-size:12px; }
+  .sw i { display:block; height:54px; }
+  .sw span { display:block; padding:6px 8px 7px; }
+  .sw code { color:var(--muted); font-family:"IBM Plex Mono", monospace; font-size:11px; }
+
+  .type { margin-top:22px; display:grid; gap:10px; }
+  .type div { display:grid; grid-template-columns:86px 1fr; align-items:baseline; gap:12px; border-top:1px solid #EEF0F2; padding-top:10px; }
+  .type small { font-size:11px; color:var(--muted); letter-spacing:.06em; }
+
+  /* ---------- スマホ枠（共通） ---------- */
+  .phone { width:340px; border-radius:34px; padding:10px; background:#0E0F12; box-shadow:0 1px 2px rgba(0,0,0,.08), 0 18px 40px -18px rgba(0,0,0,.35); }
+  .screen { border-radius:26px; overflow:hidden; min-height:640px; background:var(--bg); color:var(--fg); font-family:var(--body); }
+  .bar { display:flex; justify-content:space-between; align-items:center; padding:14px 20px 6px; font-size:12px; font-family:var(--num); color:var(--sub); }
+  .appname { padding:4px 20px 10px; font-family:var(--disp); font-weight:700; font-size:15px; letter-spacing:.08em; }
+  .num { font-family:var(--num); font-variant-numeric:tabular-nums; }
+  .sec { padding:14px 20px; }
+  .sec h4 { font-family:var(--disp); font-size:12px; letter-spacing:.1em; color:var(--sub); font-weight:700; margin-bottom:8px; }
+  .row { display:flex; justify-content:space-between; align-items:center; font-size:13.5px; padding:7px 0; }
+  .row + .row { border-top:1px solid var(--line); }
+  .who { display:flex; align-items:center; gap:8px; }
+  .chip { width:22px; height:22px; border-radius:6px; display:grid; place-items:center; color:#fff; font-size:10px; font-weight:700; font-family:var(--body); }
+  .meter { height:8px; border-radius:4px; background:var(--line); overflow:hidden; display:flex; margin-top:8px; }
+  .meter i { display:block; height:100%; }
+  .legend { display:flex; gap:12px; font-size:11.5px; color:var(--sub); margin-top:6px; }
+  .legend em { font-style:normal; display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:4px; vertical-align:0; }
+  .navbar { display:flex; justify-content:space-around; padding:12px 8px 18px; border-top:1px solid var(--line); font-size:10.5px; color:var(--sub); margin-top:8px; }
+  .navbar b { color:var(--fg); }
+
+  /* ========== A 水脈 ========== */
+  .A { --bg:#F2F4F1; --fg:#1F2A44; --sub:#5C6679; --line:#DCE1E2; --water:#7FB3C8; --shu:#C8553D; --wakakusa:#8DA36B; --gray:#AEB6BD;
+       --disp:"Zen Kaku Gothic New", sans-serif; --body:"Zen Kaku Gothic New", sans-serif; --num:"IBM Plex Mono", monospace; }
+  .A .hero { padding:10px 20px 18px; }
+  .A .hero small { font-size:12px; color:var(--sub); letter-spacing:.1em; }
+  .A .big { font-size:40px; font-weight:500; letter-spacing:-.01em; line-height:1.1; margin:2px 0 14px; }
+  .A .column { display:flex; height:120px; gap:3px; align-items:flex-end; }
+  .A .column > div { flex:1; display:flex; flex-direction:column; justify-content:flex-end; border-radius:3px 3px 0 0; overflow:hidden; }
+  .A .stack { width:100%; display:flex; flex-direction:column; }
+  .A .stack i { display:block; }
+  .A .cut { background:repeating-linear-gradient(135deg, var(--shu) 0 2px, transparent 2px 6px); opacity:.6; }
+  .A .colcap { display:flex; gap:3px; font-size:10.5px; color:var(--sub); margin-top:5px; }
+  .A .colcap span { flex:1; }
+
+  /* ========== B 通帳 ========== */
+  .B { --bg:#E6ECE5; --fg:#23302B; --sub:#5E6E66; --line:#BCCBBF; --ink2:#1D3557; --inkan:#C23B22;
+       --disp:"BIZ UDPMincho", serif; --body:"BIZ UDPGothic", sans-serif; --num:"M PLUS 1 Code", monospace; }
+  .B .screen { background-image:linear-gradient(var(--bg), var(--bg)); }
+  .B .appname { font-family:var(--disp); letter-spacing:.2em; border-bottom:2px double var(--line); }
+  .B .book { margin:12px 14px 4px; background:#F4F7F2; border:1px solid var(--line); border-radius:3px; }
+  .B .bhead, .B .brow { display:grid; grid-template-columns:44px 1fr 72px 80px; font-size:12px; padding:0 8px; }
+  .B .bhead { font-size:10px; color:var(--sub); letter-spacing:.1em; border-bottom:1px solid var(--line); padding-top:6px; padding-bottom:4px; }
+  .B .brow { padding-top:7px; padding-bottom:6px; border-bottom:1px solid #D7E1D8; }
+  .B .brow > :nth-child(3), .B .brow > :nth-child(4), .B .bhead > :nth-child(3), .B .bhead > :nth-child(4) { text-align:right; }
+  .B .minus { color:var(--inkan); }
+  .B .total { display:flex; justify-content:space-between; align-items:center; padding:12px 10px 12px; position:relative; }
+  .B .total small { font-family:var(--disp); font-size:13px; letter-spacing:.15em; }
+  .B .total .num { font-size:28px; color:var(--ink2); font-weight:500; margin-right:46px; }
+  .B .stamp { position:absolute; right:10px; top:50%; transform:translateY(-50%) rotate(-8deg); width:42px; height:42px; border:2px solid var(--inkan); border-radius:50%; color:var(--inkan); font-family:var(--disp); font-size:12px; font-weight:700; display:grid; place-items:center; opacity:.85; }
+  .B .sec h4 { font-family:var(--disp); }
+
+  /* ========== C 水引 ========== */
+  .C { --bg:#F4F5F7; --fg:#1B1D24; --sub:#6E7280; --line:#E1E3E8; --me:#2B3A67; --her:#D0576B; --gold:#B88A3B;
+       --disp:"Zen Maru Gothic", sans-serif; --body:"Zen Maru Gothic", sans-serif; --num:"Spline Sans Mono", monospace; }
+  .C .hero { padding:6px 20px 8px; }
+  .C .hero small { font-size:12px; color:var(--sub); }
+  .C .big { font-size:36px; font-weight:500; line-height:1.15; }
+  .C .knot { margin:6px 12px 0; background:#fff; border-radius:16px; padding:14px 14px 12px; }
+  .C .knot h5 { font-size:12px; color:var(--sub); font-weight:700; letter-spacing:.06em; }
+  .C .knot .left { font-size:22px; margin-top:2px; }
+  .C .knot .left small { font-size:12px; color:var(--sub); font-family:var(--body); }
+  .C .split { display:flex; justify-content:space-between; font-size:11.5px; color:var(--sub); margin-top:2px; }
+  .C .split b { font-family:var(--num); font-weight:500; }
+
+  /* ========== D 路線図 ========== */
+  .D { --bg:#FFFFFF; --fg:#111418; --sub:#5F6670; --line:#E6E8EB; --signal:#F2B701;
+       --disp:"BIZ UDPGothic", sans-serif; --body:"BIZ UDPGothic", sans-serif; --num:"JetBrains Mono", monospace; }
+  .D .appname { display:flex; align-items:center; gap:8px; }
+  .D .appname::before { content:""; width:14px; height:14px; border-radius:50%; border:3px solid var(--fg); }
+  .D .hero { padding:4px 20px 0; }
+  .D .hero small { font-size:11px; color:var(--sub); letter-spacing:.14em; }
+  .D .big { font-size:34px; font-weight:500; line-height:1.15; }
+  .D .map { padding:4px 8px 0; }
+  .D .warn { margin:8px 16px 0; padding:8px 10px; border-left:4px solid var(--signal); background:#FFF8E1; font-size:12px; }
+</style>
+</head>
+<body>
+
+<header class="intro">
+  <h1>SCRUM WALLET　デザイン叩き台（4案）</h1>
+  <p>同じホーム画面（真のお金・引き落とし予定・共同財布）を4つの方向で組んだものです。銀行・カードは現段階では色と略称のみで示しています。ロゴの扱いは別途確認します。</p>
+</header>
+
+<!-- ================= A ================= -->
+<section class="plate">
+  <div class="plate-inner">
+    <div>
+      <p class="tag">案 A</p>
+      <h2 style="font-family:'Zen Kaku Gothic New'">水脈　すいみゃく</h2>
+      <p class="concept">お金を水として扱います。銀行残高という水の柱から、共同財布への取り分けや引き落とし予定が削られていき、最後に残った深い藍の部分が「真のお金」です。全体は静かで、数字だけが等幅ではっきり並びます。</p>
+      <p class="sig"><b>象徴となる要素</b>残高の柱が、取り分けと引き落とし予定で削られていく図</p>
+      <div class="swatches">
+        <div class="sw"><i style="background:#F2F4F1"></i><span>白磁<br><code>#F2F4F1</code></span></div>
+        <div class="sw"><i style="background:#1F2A44"></i><span>藍（真のお金・文字）<br><code>#1F2A44</code></span></div>
+        <div class="sw"><i style="background:#7FB3C8"></i><span>水（残高）<br><code>#7FB3C8</code></span></div>
+        <div class="sw"><i style="background:#C8553D"></i><span>朱（引き落とし）<br><code>#C8553D</code></span></div>
+        <div class="sw"><i style="background:#8DA36B"></i><span>若草（共同財布）<br><code>#8DA36B</code></span></div>
+      </div>
+      <div class="type">
+        <div><small>見出し</small><span style="font-family:'Zen Kaku Gothic New';font-weight:700;font-size:20px">Zen Kaku Gothic New　今月の流れ</span></div>
+        <div><small>本文</small><span style="font-family:'Zen Kaku Gothic New';font-size:14px">Zen Kaku Gothic New　楽天カードは1月27日にメイン銀行から引き落とされます。</span></div>
+        <div><small>数字</small><span style="font-family:'IBM Plex Mono';font-size:18px">IBM Plex Mono　¥207,000</span></div>
+      </div>
+    </div>
+
+    <div class="phone A"><div class="screen">
+      <div class="bar"><span>9:41</span><span>12月17日</span></div>
+      <div class="appname">SCRUM WALLET</div>
+      <div class="hero">
+        <small>真のお金</small>
+        <div class="big num">¥207,000</div>
+        <div class="column" aria-hidden="true">
+          <div><div class="stack"><i style="height:120px;background:var(--water)"></i></div></div>
+          <div><div class="stack"><i style="height:10px;background:var(--wakakusa)"></i><i style="height:110px;background:var(--water)"></i></div></div>
+          <div><div class="stack"><i style="height:10px;background:var(--wakakusa)"></i><i style="height:18px;background:var(--shu)"></i><i class="cut" style="height:8px"></i><i style="height:84px;background:var(--water)"></i></div></div>
+          <div><div class="stack"><i style="height:40px;border:1px dashed var(--gray);border-bottom:0"></i><i style="height:80px;background:var(--fg)"></i></div></div>
+        </div>
+        <div class="colcap"><span>残高</span><span>取り分け後</span><span>引落後</span><span>真のお金</span></div>
+      </div>
+      <div class="sec">
+        <h4>引き落とし予定</h4>
+        <div class="row"><span class="who"><span class="chip" style="background:#BF0000">楽</span>楽天カード　12/27</span><span class="num">−48,300</span></div>
+        <div class="row"><span class="who"><span class="chip" style="background:#1A7F4B">三</span>三井住友カード　1/10</span><span class="num">−21,900</span></div>
+      </div>
+      <div class="sec">
+        <h4>共同財布　デート（12月）</h4>
+        <div class="row" style="padding-top:0"><span>残り <span class="num">¥18,400</span></span><span class="num" style="color:var(--sub)">/ 50,000</span></div>
+        <div class="meter"><i style="width:37%;background:var(--fg)"></i><i style="width:26%;background:var(--wakakusa)"></i></div>
+        <div class="legend"><span><em style="background:var(--fg)"></em>私 18,300</span><span><em style="background:var(--wakakusa)"></em>相手 13,300</span></div>
+      </div>
+      <div class="navbar"><b>ホーム</b><span>記録</span><span>流れ</span><span>ふたり</span><span>設定</span></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ================= B ================= -->
+<section class="plate">
+  <div class="plate-inner">
+    <div>
+      <p class="tag">案 B</p>
+      <h2 style="font-family:'BIZ UDPMincho'">通帳　つうちょう</h2>
+      <p class="concept">紙の預金通帳を下敷きにします。淡い緑の罫線入りの用紙に、取引が一行ずつ印字されていきます。確定した金額には朱の印を押します。誰もが見慣れた形なので、初めて触っても読み方に迷いません。</p>
+      <p class="sig"><b>象徴となる要素</b>罫線の行と、確定時に押される朱の印</p>
+      <div class="swatches">
+        <div class="sw"><i style="background:#E6ECE5"></i><span>通帳紙<br><code>#E6ECE5</code></span></div>
+        <div class="sw"><i style="background:#23302B"></i><span>墨<br><code>#23302B</code></span></div>
+        <div class="sw"><i style="background:#BCCBBF"></i><span>罫線<br><code>#BCCBBF</code></span></div>
+        <div class="sw"><i style="background:#1D3557"></i><span>印字の紺（残高）<br><code>#1D3557</code></span></div>
+        <div class="sw"><i style="background:#C23B22"></i><span>印朱（出金・確定印）<br><code>#C23B22</code></span></div>
+      </div>
+      <div class="type">
+        <div><small>見出し</small><span style="font-family:'BIZ UDPMincho';font-weight:700;font-size:20px">BIZ UDP明朝　今月の流れ</span></div>
+        <div><small>本文</small><span style="font-family:'BIZ UDPGothic';font-size:14px">BIZ UDPゴシック　楽天カードは1月27日にメイン銀行から引き落とされます。</span></div>
+        <div><small>数字</small><span style="font-family:'M PLUS 1 Code';font-size:18px">M PLUS 1 Code　¥207,000</span></div>
+      </div>
+    </div>
+
+    <div class="phone B"><div class="screen">
+      <div class="bar"><span>9:41</span><span>12月17日</span></div>
+      <div class="appname">SCRUM WALLET</div>
+      <div class="book">
+        <div class="bhead"><span>日付</span><span>摘要</span><span>出金</span><span>残高</span></div>
+        <div class="brow num"><span>12/15</span><span style="font-family:var(--body)">メイン銀行</span><span></span><span>312,000</span></div>
+        <div class="brow num"><span>—</span><span style="font-family:var(--body)">共同財布</span><span class="minus">25,000</span><span>287,000</span></div>
+        <div class="brow num"><span>12/27</span><span style="font-family:var(--body)">楽天カード</span><span class="minus">48,300</span><span>238,700</span></div>
+        <div class="brow num"><span>1/10</span><span style="font-family:var(--body)">三井住友カード</span><span class="minus">21,900</span><span>216,800</span></div>
+        <div class="brow num"><span>〜1/25</span><span style="font-family:var(--body)">固定費</span><span class="minus">9,800</span><span>207,000</span></div>
+        <div class="total"><small>真のお金</small><span class="num">207,000</span><span class="stamp">確定</span></div>
+      </div>
+      <div class="sec">
+        <h4>共同財布　デート（12月）</h4>
+        <div class="row" style="padding-top:0"><span>残り <span class="num">¥18,400</span></span><span class="num" style="color:var(--sub)">/ 50,000</span></div>
+        <div class="meter"><i style="width:37%;background:var(--ink2)"></i><i style="width:26%;background:var(--inkan)"></i></div>
+        <div class="legend"><span><em style="background:var(--ink2)"></em>私 18,300</span><span><em style="background:var(--inkan)"></em>相手 13,300</span></div>
+      </div>
+      <div class="navbar"><b>ホーム</b><span>記録</span><span>流れ</span><span>ふたり</span><span>設定</span></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ================= C ================= -->
+<section class="plate">
+  <div class="plate-inner">
+    <div>
+      <p class="tag">案 C</p>
+      <h2 style="font-family:'Zen Maru Gothic'">水引　みずひき</h2>
+      <p class="concept">二人それぞれの色の紐を用意し、共同財布で一本に結びます。自分の紺と相手の紅梅が、誰がどれだけ出したかをそのまま示します。結び目の金茶が共同財布です。角の丸い書体で、二人で使う道具らしい柔らかさを出します。</p>
+      <p class="sig"><b>象徴となる要素</b>二色の紐が共同財布で結ばれる図</p>
+      <div class="swatches">
+        <div class="sw"><i style="background:#F4F5F7"></i><span>地<br><code>#F4F5F7</code></span></div>
+        <div class="sw"><i style="background:#1B1D24"></i><span>文字<br><code>#1B1D24</code></span></div>
+        <div class="sw"><i style="background:#2B3A67"></i><span>紺（私）<br><code>#2B3A67</code></span></div>
+        <div class="sw"><i style="background:#D0576B"></i><span>紅梅（相手）<br><code>#D0576B</code></span></div>
+        <div class="sw"><i style="background:#B88A3B"></i><span>金茶（共同財布）<br><code>#B88A3B</code></span></div>
+      </div>
+      <div class="type">
+        <div><small>見出し</small><span style="font-family:'Zen Maru Gothic';font-weight:700;font-size:20px">Zen Maru Gothic　今月の流れ</span></div>
+        <div><small>本文</small><span style="font-family:'Zen Maru Gothic';font-weight:500;font-size:14px">Zen Maru Gothic　楽天カードは1月27日にメイン銀行から引き落とされます。</span></div>
+        <div><small>数字</small><span style="font-family:'Spline Sans Mono';font-size:18px">Spline Sans Mono　¥207,000</span></div>
+      </div>
+    </div>
+
+    <div class="phone C"><div class="screen">
+      <div class="bar"><span>9:41</span><span>12月17日</span></div>
+      <div class="appname">SCRUM WALLET</div>
+      <div class="hero">
+        <small>真のお金</small>
+        <div class="big num">¥207,000</div>
+      </div>
+      <div class="knot">
+        <h5>共同財布　デート（12月）</h5>
+        <svg viewBox="0 0 292 92" width="100%" aria-hidden="true">
+          <path d="M4 18 C 80 18, 110 46, 146 46" fill="none" stroke="#2B3A67" stroke-width="7" stroke-linecap="round"/>
+          <path d="M4 74 C 80 74, 110 46, 146 46" fill="none" stroke="#D0576B" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="150" cy="46" r="11" fill="none" stroke="#B88A3B" stroke-width="5"/>
+          <line x1="161" y1="46" x2="288" y2="46" stroke="#E1E3E8" stroke-width="8" stroke-linecap="round"/>
+          <line x1="161" y1="46" x2="208" y2="46" stroke="#B88A3B" stroke-width="8" stroke-linecap="round"/>
+          <text x="6" y="10" font-size="10" fill="#6E7280" font-family="Spline Sans Mono">私 18,300</text>
+          <text x="6" y="90" font-size="10" fill="#6E7280" font-family="Spline Sans Mono">相手 13,300</text>
+        </svg>
+        <div class="left num">¥18,400 <small>残り / 50,000</small></div>
+        <div class="split"><span>負担割合</span><span><b>58</b> : <b>42</b></span></div>
+      </div>
+      <div class="sec">
+        <h4>引き落とし予定</h4>
+        <div class="row"><span class="who"><span class="chip" style="background:#BF0000">楽</span>楽天カード　12/27</span><span class="num">−48,300</span></div>
+        <div class="row"><span class="who"><span class="chip" style="background:#1A7F4B">三</span>三井住友カード　1/10</span><span class="num">−21,900</span></div>
+      </div>
+      <div class="navbar"><b>ホーム</b><span>記録</span><span>流れ</span><span>ふたり</span><span>設定</span></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ================= D ================= -->
+<section class="plate">
+  <div class="plate-inner">
+    <div>
+      <p class="tag">案 D</p>
+      <h2 style="font-family:'BIZ UDPGothic'">路線図　ろせんず</h2>
+      <p class="concept">お金の流れを鉄道の路線図として描きます。銀行は路線で、その銀行の色をそのまま線の色にします。カードやPayPayは駅になり、終点が「真のお金」です。銀行ごとの色分けが、そのまま見分けやすさにつながります。注意喚起は信号の黄色で出します。</p>
+      <p class="sig"><b>象徴となる要素</b>銀行を路線、カードを駅にしたお金の路線図</p>
+      <div class="swatches">
+        <div class="sw"><i style="background:#FFFFFF"></i><span>地<br><code>#FFFFFF</code></span></div>
+        <div class="sw"><i style="background:#111418"></i><span>文字・駅枠<br><code>#111418</code></span></div>
+        <div class="sw"><i style="background:#E6E8EB"></i><span>ホーム灰<br><code>#E6E8EB</code></span></div>
+        <div class="sw"><i style="background:#F2B701"></i><span>信号黄（注意喚起）<br><code>#F2B701</code></span></div>
+        <div class="sw"><i style="background:linear-gradient(90deg,#1A7F4B 33%,#BF0000 33% 66%,#0B5FA5 66%)"></i><span>路線色＝各銀行の色<br><code>登録時に選択</code></span></div>
+      </div>
+      <div class="type">
+        <div><small>見出し</small><span style="font-family:'BIZ UDPGothic';font-weight:700;font-size:20px">BIZ UDPゴシック　今月の流れ</span></div>
+        <div><small>本文</small><span style="font-family:'BIZ UDPGothic';font-size:14px">BIZ UDPゴシック　楽天カードは1月27日にメイン銀行から引き落とされます。</span></div>
+        <div><small>数字</small><span style="font-family:'JetBrains Mono';font-size:18px">JetBrains Mono　¥207,000</span></div>
+      </div>
+    </div>
+
+    <div class="phone D"><div class="screen">
+      <div class="bar"><span>9:41</span><span>12月17日</span></div>
+      <div class="appname">SCRUM WALLET</div>
+      <div class="hero">
+        <small>終点　真のお金</small>
+        <div class="big num">¥207,000</div>
+      </div>
+      <div class="map">
+        <svg viewBox="0 0 320 176" width="100%" aria-hidden="true" font-family="BIZ UDPGothic" font-size="10.5" fill="#111418">
+          <!-- 三井住友（緑の路線）: 給与 → 三井住友 → 楽天カード引落 → 終点 -->
+          <path d="M20 34 H296" stroke="#1A7F4B" stroke-width="6" fill="none"/>
+          <!-- 支線: 三井住友 → PayPay チャージ -->
+          <path d="M110 34 V96 Q110 100 114 100 H200" stroke="#E60012" stroke-width="6" fill="none"/>
+          <!-- 支線: 三井住友 → 現金（ATM） -->
+          <path d="M110 96 V150 Q110 154 114 154 H200" stroke="#8A93A0" stroke-width="6" fill="none"/>
+          <g fill="#fff" stroke="#111418" stroke-width="2.5">
+            <circle cx="20" cy="34" r="7"/><circle cx="110" cy="34" r="9"/><circle cx="200" cy="34" r="7"/>
+            <circle cx="200" cy="100" r="7"/><circle cx="200" cy="154" r="7"/>
+          </g>
+          <circle cx="296" cy="34" r="11" fill="#111418"/><circle cx="296" cy="34" r="5" fill="#fff"/>
+          <text x="8" y="18">給与</text>
+          <text x="86" y="18">三井住友</text>
+          <text x="176" y="18">楽天カード</text>
+          <text x="268" y="62">真のお金</text>
+          <text x="212" y="104">PayPay</text>
+          <text x="212" y="158">現金</text>
+          <text x="180" y="54" font-family="JetBrains Mono" font-size="10" fill="#5F6670">12/27 −48,300</text>
+          <text x="124" y="92" font-family="JetBrains Mono" font-size="10" fill="#5F6670">+5,000</text>
+          <text x="124" y="146" font-family="JetBrains Mono" font-size="10" fill="#5F6670">+10,000 手数料220</text>
+        </svg>
+      </div>
+      <div class="warn">先月は12月下旬に使途不明金が出ました。年末の現金払いに気をつけましょう。</div>
+      <div class="sec">
+        <h4>共同財布　デート（12月）</h4>
+        <div class="row" style="padding-top:0"><span>残り <span class="num">¥18,400</span></span><span class="num" style="color:var(--sub)">/ 50,000</span></div>
+        <div class="meter"><i style="width:37%;background:#111418"></i><i style="width:26%;background:#8A93A0"></i></div>
+        <div class="legend"><span><em style="background:#111418"></em>私 18,300</span><span><em style="background:#8A93A0"></em>相手 13,300</span></div>
+      </div>
+      <div class="navbar"><b>ホーム</b><span>記録</span><span>流れ</span><span>ふたり</span><span>設定</span></div>
+    </div></div>
+  </div>
+</section>
+
+<div style="height:48px"></div>
+</body>
+</html>

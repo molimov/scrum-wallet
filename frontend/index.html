@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2F4F1">
+<meta name="description" content="二人で使える家計簿。口座・カードの種類と金額だけで、お金の流れと真のお金を見る">
+<meta name="referrer" content="no-referrer">
+<!-- 読み込んでよい場所を決める（GitHub Pages はヘッダーを付けられないので meta で）。Supabase とフォントだけ（部品は frontend/vendor に同梱） -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>SCRUM WALLET</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./img/icon/mark.svg" type="image/svg+xml">
+<link rel="alternate icon" href="./img/icon/favicon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="./img/icon/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WALLET">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,700;112,800&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&family=Roboto:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+<link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+<header class="appbar">
+  <a class="brand" href="#/spend" aria-label="SCRUM WALLET">
+    <!-- 印「スクラムのアーチ」：組んだ二つの列（紺＝あなた・セージ＝相手）が屋根になり、その下に家のお金（金貨） -->
+    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+      <rect x="1" y="1" width="62" height="62" rx="14" fill="#F2F4F1" stroke="#DCE1E2" stroke-width="2"/>
+      <g fill="#1F2A44"><circle cx="12" cy="46" r="5.4"/><circle cx="19" cy="34" r="5.4"/><circle cx="26.5" cy="22.5" r="5.4"/></g>
+      <g fill="#8DA36B"><circle cx="52" cy="46" r="5.4"/><circle cx="45" cy="34" r="5.4"/><circle cx="37.5" cy="22.5" r="5.4"/></g>
+      <circle cx="32" cy="42" r="7.6" fill="#B88A3B"/>
+    </svg>
+    <span class="wordmark">SCRUM WALLET</span>
+  </a>
+  <h1 class="appbar-title" id="title"></h1>
+  <span class="mode-chip" id="modeChip" hidden>デモ</span>
+  <a class="icon-btn" href="#/settings" aria-label="設定"><span class="material-symbols-rounded">settings</span></a>
+</header>
+
+<main id="view" tabindex="-1"></main>
+
+<nav class="navbar" id="navbar" aria-label="画面の切り替え">
+  <a href="#/add" data-tab="add"><span class="ind"><span class="material-symbols-rounded">edit_note</span></span>記入</a>
+  <a href="#/spend" data-tab="spend"><span class="ind"><span class="material-symbols-rounded">space_dashboard</span></span>出費</a>
+  <a href="#/ahead" data-tab="ahead"><span class="ind"><span class="material-symbols-rounded">timeline</span></span>残高</a>
+  <a href="#/pair" data-tab="pair"><span class="ind"><span class="material-symbols-rounded">favorite</span></span>共同財布</a>
+</nav>
+
+<dialog id="sheet" class="sheet"></dialog>
+<div id="snack" class="snack" role="status" aria-live="polite" hidden></div>
+
+<script src="./vendor/d3-7.9.0.min.js"></script>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

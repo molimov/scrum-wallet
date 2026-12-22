@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCRUM WALLET — お金の見せ方 6案</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .wrap{ max-width:880px; margin:0 auto; padding:32px 20px 48px; }
+  .wrap h1{ font-size:22px; }
+  .wrap > p{ font-size:13.5px; color:var(--sub); margin-top:4px; max-width:62ch; }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:14px; margin-top:22px; }
+  .card{ display:block; background:var(--surface); border-radius:14px; padding:16px; text-decoration:none; border:1px solid transparent; transition:border-color .2s, transform .2s var(--ease); }
+  .card:hover{ border-color:var(--ink); transform:translateY(-2px); }
+  .card small{ font-size:11px; color:var(--sub); letter-spacing:.1em; }
+  .card h2{ font-size:17px; margin:2px 0 6px; }
+  .card p{ font-size:12.5px; color:var(--sub); }
+  .card .for{ display:inline-block; margin-top:10px; font-size:11px; padding:2px 8px; border-radius:999px; background:#E8ECEB; color:var(--ink); }
+  .notes{ margin-top:28px; background:var(--surface); border-radius:14px; padding:16px 18px; font-size:13px; }
+  .notes h2{ font-size:14px; margin-bottom:6px; }
+  .notes li{ margin:4px 0 0 1.2em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>お金の見せ方　6案</h1>
+  <p>家計簿アプリや可視化の手法を調べ、このアプリに合いそうな見せ方を6つ作りました。どれも同じ架空のデータを使っています。スマホ幅を想定した画面です。</p>
+  <div class="grid">
+    <a class="card" href="questions.html"><small>12/19</small><h2>決めたいこと（6つの質問）</h2><p>画面の骨格、クレカの引き落とし待ちの描き方、共同財布の見せ方と貯め方、記入タブについての質問です。どれも参考の画面つきです。</p><span class="for">質問</span></a>
+    <a class="card" href="10-logo.html"><small>検討中・ブランド</small><h2>ロゴ案</h2><p>スクラムらしさと新しい家計簿らしさを合わせた5案。アイコン・小さい大きさ・文字と並べた形で比べられます。</p><span class="for">全体</span></a>
+    <a class="card" href="9-next.html"><small>検討中・通知と共同財布</small><h2>通知・貯金箱・旅行の絵</h2><p>通知の量と時期、貯金箱の形と遊び方（遊べます）、旅行積立の絵の出し方の比較です。</p><span class="for">共同財布</span></a>
+    <a class="card" href="8-input.html"><small>検討中・記入</small><h2>記入の選び方 3案</h2><p>カテゴリと払い方を少ないタップで選ぶ3つの案と、「予定」を斜線と点のどちらで描くかの比較です。</p><span class="for">記入</span></a>
+    <a class="card" href="7-spend.html"><small>採用・支出</small><h2>ツリーマップ × カレンダー</h2><p>案2と案5を連動させた支出画面です。日付を押すとツリーマップがその期間に、カテゴリを押すとカレンダーがそのカテゴリの濃さに変わります。</p><span class="for">支出</span></a>
+    <a class="card" href="1-rosen.html"><small>案 1</small><h2>路線図</h2><p>銀行が路線になり、日付が下へ進みます。線の太さが残高で、駅でお金が降りると線が細くなります。次の給料日の先まで一枚で追えます。</p><span class="for">いまあるお金・これから</span></a>
+    <a class="card" href="2-treemap.html"><small>案 2</small><h2>ツリーマップ</h2><p>支出を面積で表した入れ子の図です。まとめる順番（カテゴリ→手段／手段→カテゴリ）を入れ替えると、同じ四角が並び替わります。</p><span class="for">支出</span></a>
+    <a class="card" href="3-icicle.html"><small>案 3</small><h2>つらら図（木の形）</h2><p>実際の残高を上から下へ枝分かれさせた図です。「用途→口座」と「口座→用途」を入れ替えられます。</p><span class="for">いまあるお金</span></a>
+    <a class="card" href="4-sets.html"><small>案 4</small><h2>集合（入れ子の円）</h2><p>1件ごとの支出を粒にして、円に集めます。共同財布の支出には金の輪が付き、どの円に移っても輪は残ります。</p><span class="for">支出・共同財布</span></a>
+    <a class="card" href="5-calendar.html"><small>案 5</small><h2>カレンダーとマス目</h2><p>日ごとの支出をカレンダーの濃さで示します。共同財布の予算は1マス1,000円のマス目で、二人の負担と残りを数えられます。</p><span class="for">支出（日付）・共同財布</span></a>
+    <a class="card" href="6-waterfall.html"><small>案 6</small><h2>滝グラフと残高予測</h2><p>実際の残高から1項目ずつ差し引いて、真のお金にたどり着くまでを段で示します。下の線は、予定から先の残高を予測したものです。</p><span class="for">いまあるお金・これから</span></a>
+  </div>
+  <div class="notes">
+    <h2>調べてわかったこと</h2>
+    <ul>
+      <li>海外の家計簿アプリ（Monarch Money、Actual Budget、PocketSmith）は、収入から支出への流れをサンキー図で見せています。ただし、サンキー図はマイナスの金額（返金など）を描けません。</li>
+      <li>木の形の図は、円形のサンバーストより、つらら図のほうが金額を正しく読み取りやすいという研究があります。そのため、円形は外しました。</li>
+      <li>国内の家計簿アプリ（マネーフォワード ME、Zaim）は、円グラフと月別の棒グラフが中心です。口座のつながりや取り分けを図で見せるものは見当たりませんでした。</li>
+      <li>交通の路線図では、乗客数を線の太さで表す手法がすでに使われています（案1の下敷きです）。</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

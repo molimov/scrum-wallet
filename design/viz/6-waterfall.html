@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案6 滝グラフと残高予測 — SCRUM WALLET</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .wf-row{ cursor:pointer; }
+  .wf-row:hover rect.bar{ filter:brightness(1.08); }
+  .wf-name{ font-size:11.5px; fill:var(--ink); }
+  .wf-val{ font-family:var(--mono); font-size:10.5px; fill:var(--sub); }
+  .axis text{ font-family:var(--mono); font-size:9.5px; fill:var(--sub); }
+  .axis path, .axis line{ stroke:var(--line); }
+  h2.sec{ font-size:15px; padding:22px 20px 0; }
+  h2.sec + p{ font-size:12.5px; color:var(--sub); padding:2px 20px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><a href="index.html">‹ 一覧へ</a><span>2026年12月17日</span></div>
+  <div class="title"><small>案 6・いまあるお金／これからの残高</small><h1>滝グラフと残高予測</h1>
+    <p>上は、実際の残高から1項目ずつ差し引いて真のお金にたどり着くまでを段にしたものです。下は、予定をもとに次の給料日の先まで残高を予測した線です。</p></div>
+  <dl class="about">
+    <dt>参考にしたもの</dt><dd>決算資料でよく使われる滝グラフ（ウォーターフォール）と、海外の家計簿アプリにある、予定の収支から残高を先読みする表示。</dd>
+    <dt>向いていること</dt><dd>真のお金が「なぜその額なのか」を説明すること。予測線では、クレカの支払いが使った日ではなく引落日に効いてくる様子が見えます。</dd>
+    <dt>弱いところ</dt><dd>口座ごとの内訳は見えません（全体の合計を扱う表示です）。</dd>
+  </dl>
+  <div class="headline"><small>真のお金</small><div class="big num" id="big"></div></div>
+  <div class="stage"><svg id="wf"></svg></div>
+  <p class="hint">段を押すと、その項目を差し引くかどうかを切り替えます。</p>
+
+  <h2 class="sec">次の給料日の先までの残高</h2>
+  <p>全口座の合計。PayPayへのチャージのような口座間の移動は、合計を変えません。</p>
+  <div class="stage"><svg id="fc"></svg></div>
+  <div class="detail" id="detail"><div class="empty">線の上を押すと、その日の残高を表示します。</div></div>
+</div>
+<p class="foot">試作です。金額・口座はすべて架空のものです。</p>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="data.js"></script>
+<script>
+const { DED, acc, fmt, yen, sum, total, UNASSIGNED } = W;
+const on = Object.fromEntries(DED.map(d=>[d.id,true]));
+const T = () => d3.transition().duration(matchMedia('(prefers-reduced-motion: reduce)').matches?0:600).ease(d3.easeCubicOut);
+
+function drawWF(){
+  const svg = d3.select('#wf'), Wd = document.querySelector('.stage').clientWidth;
+  const LW = 128, RW = 8, RH = 30, rows = [{ id:'start', name:'実際の残高', amt:total, kind:'start' },
+    ...DED.map(d=>({ id:d.id, name:d.name, amt:d.amt, kind:'ded', color: d.acc ? acc(d.acc).color : UNASSIGNED })),
+    { id:'end', kind:'end', name:'真のお金' }];
+  let run = total; rows.forEach(r=>{ if(r.kind==='ded'){ r.from = run; r.to = on[r.id] ? run - r.amt : run; run = r.to; } else if(r.kind==='start'){ r.from=0; r.to=total; } else { r.from=0; r.to=run; r.amt=run; } });
+  document.getElementById('big').textContent = yen(run);
+  const Ht = rows.length*RH + 24;
+  svg.attr('viewBox',`0 0 ${Wd} ${Ht}`).style('height',Ht+'px');
+  const x = d3.scaleLinear().domain([0,total]).range([LW, Wd-RW]);
+  const g = svg.selectAll('g.wf-row').data(rows, d=>d.id).join(en=>{ const g=en.append('g').attr('class','wf-row');
+      g.append('rect').attr('class','bar'); g.append('line').attr('class','conn'); g.append('text').attr('class','wf-name'); g.append('text').attr('class','wf-val'); return g; })
+    .attr('transform',(d,i)=>`translate(0,${i*RH})`)
+    .on('click',(e,d)=>{ if(d.kind==='ded'){ on[d.id]=!on[d.id]; drawWF(); drawFC(); } });
+  g.select('.wf-name').attr('x',0).attr('y',RH/2+4).text(d=>d.name).attr('opacity',d=>d.kind==='ded'&&!on[d.id]?.4:1);
+  g.select('.bar').attr('y',5).attr('height',RH-10).attr('rx',2)
+    .attr('fill',d=>d.kind==='start'?'#7FB3C8':d.kind==='end'?'#1F2A44':d.color)
+    .attr('fill-opacity',d=>d.kind==='ded'?(on[d.id]?.3:.08):1)
+    .attr('stroke',d=>d.kind==='ded'?d.color:'none').attr('stroke-dasharray',d=>d.kind==='ded'&&!on[d.id]?'3 3':null)
+    .transition(T()).attr('x',d=>x(Math.min(d.from, d.kind==='ded'?d.from-d.amt:d.to))).attr('width',d=>Math.max(1, d.kind==='ded'? x(d.amt)-x(0) : x(d.to)-x(d.from)));
+  g.select('.conn').attr('stroke','#9AA3AE').attr('stroke-dasharray','2 2')
+    .transition(T()).attr('x1',d=>x(d.to)).attr('x2',d=>x(d.to)).attr('y1',RH-5).attr('y2',(d,i)=>i<rows.length-1?RH+5:RH-5);
+  g.select('.wf-val').attr('text-anchor','end').attr('y',RH/2+4)
+    .text(d=>d.kind==='ded' ? (on[d.id]?'−':'')+fmt(d.amt) : fmt(d.to))
+    .transition(T()).attr('x',d=>{ const left = d.kind==='ded' ? x(d.from-d.amt) : x(d.from); return Math.max(LW+40, left-4); })
+    .attr('fill',d=>d.kind==='end'?'#1F2A44':'#5C6679');
+  // 文字が棒の中に入る場合は棒の右側に出す
+  g.select('.wf-val').filter(d=>d.kind!=='ded').attr('text-anchor','start').transition(T()).attr('x',d=>x(d.from)+6).attr('fill',d=>d.kind==='end'?'#fff':'#1F2A44');
+}
+
+// 予測：12/17〜1/31 の全口座合計
+const EVENTS = [
+  { m:12, d:24, amt:-220, name:'ATM手数料' }, { m:12, d:25, amt:280000, name:'給与' }, { m:12, d:26, amt:-9800, name:'サブスク・通信費', ded:'d4' },
+  { m:12, d:27, amt:-48300, name:'楽天カード', ded:'d1' }, { m:1, d:25, amt:280000, name:'給与' }, { m:1, d:26, amt:-21900, name:'三井住友カード', ded:'d3' }, { m:1, d:27, amt:-12400, name:'楽天カード', ded:'d2' },
+];
+function drawFC(){
+  const svg = d3.select('#fc'), Wd = document.querySelector('.stage').clientWidth, Ht = 230, M = { l:44, r:10, t:16, b:24 };
+  svg.attr('viewBox',`0 0 ${Wd} ${Ht}`).style('height',Ht+'px'); svg.selectAll('*').remove();
+  const start = new Date(2026,11,17), end = new Date(2027,0,31);
+  const days = d3.timeDay.range(start, d3.timeDay.offset(end,1));
+  let b = total; const pts = days.map(dt=>{ const ev = EVENTS.filter(e=>e.m===dt.getMonth()+1 && e.d===dt.getDate()); ev.forEach(e=>b+=e.amt); return { dt, b, ev }; });
+  const setAside = sum(DED.filter(d=>!d.acc && on[d.id]), d=>d.amt);
+  const x = d3.scaleTime().domain([start,end]).range([M.l, Wd-M.r]);
+  const y = d3.scaleLinear().domain([0, d3.max(pts,p=>p.b)*1.05]).range([Ht-M.b, M.t]);
+  svg.append('g').attr('class','axis').attr('transform',`translate(0,${Ht-M.b})`).call(d3.axisBottom(x).ticks(5).tickFormat(d3.timeFormat('%-m/%-d')));
+  svg.append('g').attr('class','axis').attr('transform',`translate(${M.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(v=>v/10000+'万'));
+  // 取り分けの帯：この線より下には触れない、という目安
+  svg.append('defs').html(`<pattern id="h2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="${UNASSIGNED}" stroke-width="1.5" stroke-opacity=".4"/></pattern>`);
+  svg.append('rect').attr('x',M.l).attr('width',Wd-M.l-M.r).attr('y',y(setAside)).attr('height',y(0)-y(setAside)).attr('fill','url(#h2)');
+  svg.append('text').attr('class','svgtext').attr('x',M.l+6).attr('y',y(setAside)-5).style('font-size','10px').text(`取り分け ${fmt(setAside)}`);
+  svg.append('line').attr('x1',x(new Date(2026,11,17))).attr('x2',x(new Date(2026,11,17))).attr('y1',M.t).attr('y2',Ht-M.b).attr('stroke','#C23B22').attr('stroke-dasharray','3 3');
+  svg.append('path').datum(pts).attr('fill','none').attr('stroke','#1F2A44').attr('stroke-width',2).attr('d', d3.line().curve(d3.curveStepAfter).x(p=>x(p.dt)).y(p=>y(p.b)));
+  pts.filter(p=>p.ev.length).forEach(p=>{ const up = p.ev.some(e=>e.amt>0);
+    svg.append('circle').attr('cx',x(p.dt)).attr('cy',y(p.b)).attr('r',3.5).attr('fill',up?'#3E6FA0':'#fff').attr('stroke',up?'#3E6FA0':'#C23B22').attr('stroke-width',1.5); });
+  svg.append('rect').attr('x',M.l).attr('y',M.t).attr('width',Wd-M.l-M.r).attr('height',Ht-M.t-M.b).attr('fill','transparent')
+    .on('click',(e)=>{ const [mx] = d3.pointer(e); const dt = d3.timeDay.floor(x.invert(mx)); const p = pts.find(q=>+q.dt===+dt) || pts[pts.length-1];
+      document.getElementById('detail').innerHTML = `<div class="r"><b>${dt.getMonth()+1}/${dt.getDate()}</b><span class="num"><b>${fmt(p.b)}</b></span></div>` +
+        (p.ev.length ? p.ev.map(e=>`<div class="r"><span>${e.name}</span><span class="num">${e.amt>0?'+':'−'}${fmt(Math.abs(e.amt))}</span></div>`).join('') : '<div class="empty">この日の予定はありません。</div>'); });
+}
+addEventListener('resize', ()=>{ drawWF(); drawFC(); });
+document.fonts.ready.then(()=>{ drawWF(); drawFC(); }); drawWF(); drawFC();
+</script>
+</body>
+</html>

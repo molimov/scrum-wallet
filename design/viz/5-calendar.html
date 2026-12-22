@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案5 カレンダーとマス目 — SCRUM WALLET</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .cal{ display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin:10px 16px 0; }
+  .cal .wd{ font-size:10.5px; color:var(--sub); text-align:center; padding-bottom:2px; }
+  .day{ aspect-ratio:1/1.05; border-radius:8px; background:var(--surface); position:relative; font-size:10.5px; padding:4px 5px; cursor:pointer; border:0; text-align:left; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; transition:background-color .4s; }
+  .day .n{ font-family:var(--mono); font-size:10px; }
+  .day .a{ font-family:var(--mono); font-size:9.5px; text-align:right; }
+  .day.today{ box-shadow:inset 0 0 0 2px var(--inkan); }
+  .day.plan{ background:transparent; box-shadow:inset 0 0 0 1.5px var(--sub); border:0; background-image:repeating-linear-gradient(135deg, transparent 0 4px, rgba(92,102,121,.12) 4px 5px); }
+  .day.pad{ visibility:hidden; }
+  .day .stack{ position:absolute; left:4px; right:4px; bottom:16px; height:0; display:flex; flex-direction:column-reverse; gap:1px; transition:height .5s var(--ease); }
+  .day .stack i{ display:block; background:var(--c); border-radius:1px; }
+  .day[aria-pressed="true"]{ outline:2px solid var(--ink); outline-offset:1px; }
+  .scale{ display:flex; align-items:center; gap:6px; padding:8px 20px 0; font-size:10.5px; color:var(--sub); }
+  .scale b{ display:block; width:120px; height:8px; border-radius:4px; background:linear-gradient(90deg, #FFFFFF, #7FB3C8, #1F2A44); }
+  h2.sec{ font-size:15px; padding:22px 20px 0; }
+  h2.sec + p{ font-size:12.5px; color:var(--sub); padding:2px 20px 0; }
+  .waffle{ display:grid; grid-template-columns:repeat(10,1fr); gap:3px; margin:10px 16px 0; }
+  .waffle i{ aspect-ratio:1; border-radius:3px; background:#E1E6E6; transition:background-color .3s; }
+  .waffle i.me{ background:var(--me); } .waffle i.her{ background:var(--her); }
+  .waffle i.plan{ background:transparent; box-shadow:inset 0 0 0 1.5px var(--me); }
+  .waffle i.over{ background:var(--inkan); }
+  .wleg{ display:flex; flex-wrap:wrap; gap:4px 14px; padding:8px 20px 0; font-size:12px; }
+  .wleg i{ display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; background:var(--c); }
+  .alert{ margin:10px 16px 0; padding:8px 12px; border-left:3px solid var(--inkan); background:#FBEDEA; font-size:12.5px; border-radius:0 8px 8px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><a href="index.html">‹ 一覧へ</a><span>2026年12月17日</span></div>
+  <div class="title"><small>案 5・支出（日付）／共同財布</small><h1>カレンダーとマス目</h1>
+    <p>上は12月の支出をカレンダーの濃さで、下は共同財布の予算を1マス1,000円のマス目で表します。</p></div>
+  <dl class="about">
+    <dt>参考にしたもの</dt><dd>日ごとの支出を色の濃さで塗るカレンダー（家計管理のダッシュボードやカレンダー型の家計簿）と、全体を数えられるマスに分けるワッフル図。</dd>
+    <dt>向いていること</dt><dd>使いすぎた日や、週末に偏る癖が見つかります。マス目は「あと何マス残っているか」を数えられるので、二人の予算に向いています。</dd>
+    <dt>弱いところ</dt><dd>カレンダーは、カテゴリ同士の比較が苦手です（内訳表示で少し補えます）。</dd>
+  </dl>
+  <div class="controls"><div class="seg" id="mode"><button data-v="heat" aria-pressed="true">濃さ</button><button data-v="stack" aria-pressed="false">内訳</button></div></div>
+  <div class="cal" id="cal"></div>
+  <div class="scale" id="scale"><span>少</span><b></b><span>多</span><span style="margin-left:auto">斜線＝予定</span></div>
+  <div class="detail" id="detail"><div class="empty">日付を押すと、その日の明細を表示します。</div></div>
+
+  <h2 class="sec">共同財布　デート（12月）</h2>
+  <p>予算 50,000円・1マス 1,000円</p>
+  <div class="waffle" id="w1"></div>
+  <div class="wleg" id="l1"></div>
+  <div class="alert" id="a1"></div>
+
+  <h2 class="sec">共同財布　旅行の積み立て</h2>
+  <p>目標 50,000円（3月の旅行）</p>
+  <div class="waffle" id="w2"></div>
+  <div class="wleg" id="l2"></div>
+</div>
+<p class="foot">試作です。金額・口座はすべて架空のものです。</p>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="data.js"></script>
+<script>
+const { SPEND, CATS, METHODS, fmt, sum, TODAY } = W;
+const byDay = d3.group(SPEND, t=>t.d);
+const max = d3.max([...byDay.values()], a=>sum(a,t=>t.amt));
+const color = d3.scaleLinear().domain([0, max*0.35, max]).range(['#FFFFFF','#7FB3C8','#1F2A44']).interpolate(d3.interpolateLab);
+const first = new Date(2026,11,1).getDay(); // 0=日
+let mode = 'heat', picked = null;
+const cal = document.getElementById('cal');
+
+function draw(){
+  let h = ['日','月','火','水','木','金','土'].map(w=>`<span class="wd">${w}</span>`).join('');
+  for(let i=0;i<first;i++) h += '<span class="day pad"></span>';
+  for(let d=1; d<=31; d++){
+    const rows = byDay.get(d)||[], v = sum(rows,t=>t.amt), plan = rows.length && rows.every(t=>t.plan);
+    const bg = mode==='heat' && !plan ? color(v) : (plan ? '' : '#FFFFFF');
+    const dark = mode==='heat' && !plan && v > max*0.45;
+    const stack = mode==='stack' ? d3.rollups(rows, a=>sum(a,t=>t.amt), t=>t.cat).map(([c,a])=>`<i style="--c:${CATS[c].color};height:${a/max*100}%"></i>`).join('') : '';
+    h += `<button class="day ${d===TODAY?'today':''} ${plan?'plan':''}" data-d="${d}" aria-pressed="${picked===d}" style="background-color:${bg};color:${dark?'#fff':'var(--ink)'}">
+      <span class="n">${d}</span><span class="stack" style="height:${mode==='stack'?'calc(100% - 32px)':'0'}">${stack}</span><span class="a">${v?fmt(v):''}</span></button>`;
+  }
+  cal.innerHTML = h;
+  document.getElementById('scale').style.visibility = mode==='heat' ? 'visible' : 'hidden';
+}
+cal.onclick = e=>{ const b = e.target.closest('.day'); if(!b||!b.dataset.d) return; picked = +b.dataset.d; draw();
+  const rows = byDay.get(picked)||[];
+  document.getElementById('detail').innerHTML = `<div class="r"><b>12/${picked}</b><span class="num"><b>${fmt(sum(rows,t=>t.amt))}</b></span></div>` +
+    (rows.length ? rows.map(t=>`<div class="r"><span><i style="--c:${CATS[t.cat].color}"></i>${t.memo}${t.plan?'（予定）':''}</span><span class="num">${fmt(t.amt)}</span></div>`).join('') : '<div class="empty">支出はありません。</div>'); };
+document.getElementById('mode').onclick = e=>{ const v=e.target.dataset.v; if(!v) return; mode=v;
+  e.currentTarget.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===v)); draw(); };
+draw();
+
+// マス目：自分の分は自分の記録から、相手の分は相手が共有した記録から（ここでは架空の13,300円）
+function waffle(el, leg, parts, budget){
+  const cells = []; parts.forEach(p=>{ for(let i=0;i<Math.round(p.amt/1000);i++) cells.push(p.cls); });
+  const n = Math.max(budget/1000, cells.length);
+  let h=''; for(let i=0;i<n;i++){ const c = cells[i]||''; h += `<i class="${i>=budget/1000 ? 'over' : c}"></i>`; }
+  document.getElementById(el).innerHTML = h;
+  const used = sum(parts,p=>p.amt);
+  document.getElementById(leg).innerHTML = parts.map(p=>`<span><i style="--c:${p.c}"></i>${p.name} ${fmt(p.amt)}</span>`).join('') +
+    `<span><i style="--c:#E1E6E6"></i>残り ${fmt(Math.max(0,budget-used))}</span>`;
+  return used - budget;
+}
+const mine = sum(SPEND.filter(t=>t.joint && !t.plan), t=>t.amt), minePlan = sum(SPEND.filter(t=>t.joint && t.plan), t=>t.amt);
+const over = waffle('w1','l1',[
+  { cls:'me', c:'var(--me)', name:'私', amt:mine },
+  { cls:'her', c:'var(--her)', name:'相手', amt:13300 },
+  { cls:'plan', c:'transparent;box-shadow:inset 0 0 0 1.5px var(--me)', name:'予定（私）', amt:minePlan },
+], 50000);
+document.getElementById('a1').textContent = over>0
+  ? `予定まで含めると ${fmt(over)}円 予算を超えます（赤いマス）。負担の割合は 私 ${Math.round(mine/(mine+13300)*100)}%・相手 ${Math.round(13300/(mine+13300)*100)}% です。`
+  : `残り ${fmt(-over)}円 です。`;
+waffle('w2','l2',[ { cls:'me', c:'var(--me)', name:'私', amt:20000 }, { cls:'her', c:'var(--her)', name:'相手', amt:15000 } ], 50000);
+</script>
+</body>
+</html>

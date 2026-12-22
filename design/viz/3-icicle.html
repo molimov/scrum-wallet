@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案3 つらら図 — SCRUM WALLET</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .cell{ cursor:pointer; }
+  .cell-label{ font-size:11px; pointer-events:none; }
+  .cell-num{ font-family:var(--mono); font-size:10px; pointer-events:none; }
+  .lvl{ font-size:10.5px; fill:var(--sub); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><a href="index.html">‹ 一覧へ</a><span>2026年12月17日</span></div>
+  <div class="title"><small>案 3・いまあるお金</small><h1>つらら図（木の形）</h1>
+    <p>一番上が実際の残高の合計で、下の段へ行くほど細かく分かれます。木を横に寝かせて、枝の太さを金額にした形です。</p></div>
+  <dl class="about">
+    <dt>参考にしたもの</dt><dd>階層データの可視化研究。同じ木を円形にした「サンバースト」より、つらら図のほうが金額を正しく読み取りやすいという結果があります。</dd>
+    <dt>向いていること</dt><dd>「用途から見るか、口座から見るか」を入れ替えられます。ご提案いただいた軸の切り替えに、そのまま対応します。</dd>
+    <dt>弱いところ</dt><dd>小さい金額の枝は細くなり、文字が入りません。押して拡大する操作が必要です。</dd>
+  </dl>
+  <div class="controls">
+    <div class="seg" id="order"><button data-v="use" aria-pressed="true">用途 → 口座</button><button data-v="acc" aria-pressed="false">口座 → 用途</button></div>
+  </div>
+  <div class="headline"><small id="hl-l">実際の残高</small><div class="big num" id="big"></div></div>
+  <div class="stage"><svg id="ic"></svg></div>
+  <p class="hint">枠を押すとその枝に拡大し、一番上の段を押すと戻ります。共同財布と貯金予定額は口座に属さないため、ここでは各口座の残りに比例して割り振って表示しています。</p>
+  <div class="detail" id="detail"><div class="empty">枠を押すと内訳を表示します。</div></div>
+</div>
+<p class="foot">試作です。金額・口座はすべて架空のものです。</p>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="data.js"></script>
+<script>
+const { ACC, DED, acc, fmt, yen, sum, total, UNASSIGNED } = W;
+const USE = { true:{name:'真のお金',color:'#1F2A44'}, card:{name:'クレカ引き落とし',color:'#C23B22'}, fixed:{name:'固定費',color:'#B88A3B'}, set:{name:'取り分け',color:UNASSIGNED} };
+
+// 葉 = 口座 × 用途 × 項目。取り分けは口座の残りに比例して割り振る
+const LEAVES = [];
+const setAside = DED.filter(d=>!d.acc), assigned = id => DED.filter(d=>d.acc===id);
+const rem = ACC.map(a=>a.bal - sum(assigned(a.id),d=>d.amt)), remSum = sum(rem);
+ACC.forEach((a,i)=>{
+  assigned(a.id).forEach(d=>LEAVES.push({ id:d.id, acc:a.id, use:d.type, item:d.name, amt:d.amt }));
+  let left = rem[i];
+  setAside.forEach(d=>{
+    // 割り振りの端数は最初の口座（残りが一番多い口座）に寄せ、合計が1円もずれないようにする
+    const share = id => Math.floor(d.amt*rem[ACC.findIndex(x=>x.id===id)]/remSum);
+    const v = i===0 ? d.amt - sum(ACC.slice(1), x=>share(x.id)) : share(a.id);
+    left -= v; LEAVES.push({ id:d.id+a.id, acc:a.id, use:'set', item:d.name, amt:v }); });
+  LEAVES.push({ id:'t'+a.id, acc:a.id, use:'true', item:'真のお金', amt:left });
+});
+document.getElementById('big').textContent = yen(total);
+
+let order = 'use', zoom = null;
+const svg = d3.select('#ic');
+function build(){
+  const lv = order==='use' ? ['use','acc'] : ['acc','use'];
+  const name = (k,v) => k==='use' ? USE[v].name : acc(v).name;
+  const color = (k,v) => k==='use' ? USE[v].color : acc(v).color;
+  const nest = rows => d3.groups(rows, r=>r[lv[0]]).map(([a,r1])=>({ key:a, k:lv[0], name:name(lv[0],a), color:color(lv[0],a),
+      children: d3.groups(r1, r=>r[lv[1]]).map(([b,r2])=>({ key:b, k:lv[1], name:name(lv[1],b), color:color(lv[1],b),
+        children: r2.map(r=>({ key:r.id, k:'item', name:r.item, leaf:r, color: r.use==='true' ? acc(r.acc).color : USE[r.use].color })) })) }));
+  return d3.hierarchy({ name:'実際の残高', key:'root', k:'root', color:'#7FB3C8', children:nest(LEAVES) })
+    .sum(d=>d.leaf ? d.leaf.amt : 0).sort((a,b)=> (a.data.key==='true')? -1 : (b.data.key==='true')? 1 : b.value-a.value);
+}
+function idOf(d){ return d.ancestors().map(a=>a.data.key).join('/'); }
+
+function draw(){
+  const Wd = document.querySelector('.stage').clientWidth, RH = 74, Ht = RH*4;
+  svg.attr('viewBox',`0 0 ${Wd} ${Ht}`).style('height',Ht+'px');
+  const root = build();
+  d3.partition().size([Wd, Ht]).padding(2)(root);
+  const z = zoom ? root.descendants().find(d=>idOf(d)===zoom) : root;
+  const x = d3.scaleLinear().domain([z.x0, z.x1]).range([0, Wd]);
+  const T = d3.transition().duration(matchMedia('(prefers-reduced-motion: reduce)').matches?0:700).ease(d3.easeCubicInOut);
+  const nodes = root.descendants();
+  // 葉は口座×項目で同じidを持つので、軸を入れ替えても同じ箱が移動して見える
+  const key = d => d.data.leaf ? 'L'+d.data.leaf.id : d.depth+':'+d.data.key;
+  const g = svg.selectAll('g.n').data(nodes, key).join(
+    en=>{ const g=en.append('g').attr('class','n').attr('opacity',0);
+      g.append('rect').attr('class','cell'); g.append('text').attr('class','cell-label'); g.append('text').attr('class','cell-num'); return g; },
+    up=>up, ex=>ex.transition(T).attr('opacity',0).remove());
+  g.on('click',(e,d)=>{
+    if(d===root) zoom = null;                                            // 一番上を押すと全体へ戻る
+    else if(idOf(d)===zoom) zoom = d.parent===root ? null : idOf(d.parent); // 拡大中の枝をもう一度押すと一段戻る
+    else zoom = d.children ? idOf(d) : zoom;                              // 枝なら拡大、葉なら内訳だけ表示
+    info(d); draw(); });
+  g.transition(T).attr('opacity',1).attr('transform',d=>`translate(${x(d.x0)},${d.y0})`);
+  g.select('rect').attr('rx',3).attr('fill',d=>d.data.color)
+    .attr('fill-opacity',d=>d.depth===0?.35 : d.data.leaf && d.data.leaf.use!=='true' ? .35 : .92)
+    .attr('stroke',d=>d.data.color).attr('stroke-width',1)
+    .transition(T).attr('width',d=>Math.max(0,x(d.x1)-x(d.x0))).attr('height',d=>d.y1-d.y0);
+  const light = d => d.depth===0 || (d.data.leaf && d.data.leaf.use!=='true');
+  g.select('.cell-label').attr('x',5).attr('y',16).attr('fill',d=>light(d)?'#1F2A44':'#fff')
+    .text(d=>{ const w=x(d.x1)-x(d.x0); return w>50 ? (w<90 && d.data.name.length>5 ? d.data.name.slice(0,5)+'…' : d.data.name) : ''; });
+  g.select('.cell-num').attr('x',5).attr('y',31).attr('fill',d=>light(d)?'#5C6679':'rgba(255,255,255,.85)')
+    .text(d=>x(d.x1)-x(d.x0)>50 ? fmt(d.value) : '');
+}
+function info(d){
+  const rows = (d.children||[d]).map(c=>`<div class="r"><span><i style="--c:${c.data.color}"></i>${c.data.name}</span><span class="num">${fmt(c.value)}</span></div>`).join('');
+  document.getElementById('detail').innerHTML = `<div class="r"><b>${d.data.name}</b><span class="num"><b>${fmt(d.value)}</b></span></div>` + rows;
+}
+document.getElementById('order').onclick = e=>{ const v=e.target.dataset.v; if(!v) return; order=v; zoom=null;
+  e.currentTarget.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===v)); draw(); };
+addEventListener('resize', draw); document.fonts.ready.then(draw); draw();
+</script>
+</body>
+</html>

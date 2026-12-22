@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案1 路線図 — SCRUM WALLET</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .stn{ fill:#fff; stroke:var(--ink); stroke-width:2.5; }
+  .stn.hit{ cursor:pointer; }
+  .row-hl{ fill:var(--water); opacity:0; transition:opacity .25s; }
+  .row-hl.on{ opacity:.16; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><a href="index.html">‹ 一覧へ</a><span>2026年12月17日</span></div>
+  <div class="title"><small>案 1・いまあるお金／これからの流れ</small><h1>路線図</h1>
+    <p>銀行を路線にし、上から下へ日付が進みます。線の太さはその時点の残高です。駅でお金が降りると線が細くなり、給料が乗ると太くなります。</p></div>
+  <dl class="about">
+    <dt>参考にしたもの</dt><dd>交通の路線図で、乗客数を線の太さで表す手法（ハンブルクやベルリンの鉄道図）。水脈の「量」と路線図の「つながり」を合わせています。</dd>
+    <dt>向いていること</dt><dd>「いつ、どの口座から、いくら出ていくか」を、次の給料日の先まで一枚で追えます。</dd>
+    <dt>弱いところ</dt><dd>口座が増えると横幅が足りなくなります。路線は3〜4本が限度です。</dd>
+  </dl>
+  <div class="controls">
+    <div class="seg" id="scale"><button data-v="lin" aria-pressed="true">そのままの比率</button><button data-v="sqrt" aria-pressed="false">細い線を見やすく</button></div>
+  </div>
+  <div class="stage"><svg id="map" aria-label="お金の路線図"></svg></div>
+  <p class="hint">駅を押すと、その日の動きを下に表示します。点線は口座に割り当てない取り分け（共同財布・貯金予定額）です。</p>
+  <div class="detail" id="detail"><div class="empty">駅を選んでください。</div></div>
+</div>
+<p class="foot">試作です。金額・口座はすべて架空のものです。</p>
+<script src="data.js"></script>
+<script>
+const { acc, fmt, yen } = W;
+// 日付順の出来事。dir: 'out' 出ていく / 'in' 入ってくる
+const ROWS = ['12/17','12/20','12/24','12/25','12/26','12/27','1/26','1/27'];
+const LINES = {
+  smbc:   { x:0.40, side:-1, start:212000, ev:{
+    '12/20':{ dir:'out', amt:5000,  to:'PayPayへチャージ' },
+    '12/24':{ dir:'out', amt:10220, to:'ATMで引き出し' },
+    '12/25':{ dir:'in',  amt:280000,to:'給与' },
+    '12/26':{ dir:'out', amt:9800,  to:'サブスク・通信費' },
+    '1/26': { dir:'out', amt:21900, to:'三井住友カード' } } },
+  rakuten:{ x:0.64, side:1, start:86000, ev:{
+    '12/27':{ dir:'out', amt:48300, to:'楽天カード' },
+    '1/27': { dir:'out', amt:12400, to:'楽天カード' } } },
+};
+const SET_ASIDE = 55000;
+let mode = 'lin';
+
+function draw(){
+  const svg = document.getElementById('map'), Wd = svg.parentElement.clientWidth;
+  const TOP = 52, RH = 70, H = TOP + RH*(ROWS.length) + 120;
+  svg.setAttribute('viewBox', `0 0 ${Wd} ${H}`); svg.style.height = H+'px';
+  // 残高の推移を先に計算
+  Object.values(LINES).forEach(L=>{ let b=L.start; L.bal=[]; ROWS.forEach(r=>{ L.bal.push(b); const e=L.ev[r]; if(e) b += e.dir==='in'? e.amt : -e.amt; }); L.end=b; });
+  const maxB = Math.max(...Object.values(LINES).flatMap(L=>[...L.bal, L.end]));
+  const MAXW = 46, MINW = 2.5;
+  const k = v => Math.max(MINW, mode==='lin' ? v/maxB*MAXW : Math.sqrt(v/maxB)*MAXW);
+  let s = '';
+  // 行のハイライト（押した駅の行）
+  ROWS.forEach((r,i)=>{ s += `<rect class="row-hl" data-row="${r}" x="0" y="${TOP+i*RH-RH/2}" width="${Wd}" height="${RH}" rx="8"/>`; });
+  // 取り分けの点線（口座に属さない、別次元のレール）
+  const sx = Wd*0.52;
+  s += `<rect x="${sx-k(SET_ASIDE)/2}" y="${TOP-6}" width="${k(SET_ASIDE)}" height="${RH*(ROWS.length-1)+12}" fill="none" stroke="${W.UNASSIGNED}" stroke-width="1.5" stroke-dasharray="4 3" rx="2"/>`;
+  s += `<text class="svgtext" x="${sx}" y="${TOP-32}" text-anchor="middle" style="font-size:10px">取り分け ${fmt(SET_ASIDE)}</text>`;
+
+  Object.entries(LINES).forEach(([id,L])=>{
+    const a = acc(id), x = Wd*L.x;
+    // 幹：区間ごとに太さを変える
+    ROWS.forEach((r,i)=>{ const y0=TOP+i*RH, y1=TOP+(i+1)*RH, w=k(i<ROWS.length-1? L.bal[i+1] : L.end);
+      if(i<ROWS.length-1) s += `<rect x="${x-w/2}" y="${y0}" width="${w}" height="${y1-y0}" fill="${a.color}"/>`;
+      // 区間の頭の部分は前の太さで描き、駅で切り替わるように見せる
+      const w0 = k(L.bal[i]); s += `<rect x="${x-w0/2}" y="${y0-2}" width="${w0}" height="4" fill="${a.color}"/>`;
+    });
+    // 支線
+    ROWS.forEach((r,i)=>{ const e = L.ev[r]; if(!e) return; const y = TOP+i*RH, w = k(e.amt), dir = L.side;
+      const xt = dir<0 ? 18 : Wd-18, bend = 30;
+      const xb = x + dir*(k(L.bal[i])/2);
+      const pts = e.dir==='out'
+        ? `M ${xb} ${y} L ${xb+dir*bend} ${y+bend*0.6} H ${xt}`
+        : `M ${xt} ${y-bend*0.6} H ${xb+dir*bend} L ${xb} ${y}`;
+      s += `<path d="${pts}" fill="none" stroke="${e.dir==='in'?'#3E6FA0':a.color}" stroke-width="${w}" stroke-linejoin="round" ${e.dir==='out'?'stroke-opacity=".55"':''}/>`;
+      const ty = e.dir==='out'? y+bend*0.6 : y-bend*0.6;
+      s += `<circle cx="${xt}" cy="${ty}" r="5" class="stn"/>`;
+      const anchor = dir<0 ? 'start' : 'end', lx = dir<0 ? 8 : Wd-8;
+      s += `<text class="svgtext" x="${lx}" y="${e.dir==='out'? ty-6 : ty - w/2 - 6}" text-anchor="${anchor}">${r} ${e.to} <tspan class="svgnum">${e.dir==='in'?'+':'−'}${fmt(e.amt)}</tspan></text>`;
+    });
+    // 駅（各行）
+    ROWS.forEach((r,i)=>{ const y=TOP+i*RH, w=k(L.bal[i])+10;
+      s += `<rect class="stn hit" data-row="${r}" x="${x-w/2}" y="${y-5}" width="${w}" height="10" rx="5"/>`; });
+    s += `<text class="svgtext" x="${x}" y="${TOP-14}" text-anchor="middle" style="font-weight:700">${a.name}</text>`;
+  });
+  // 日付の目盛り
+  ROWS.forEach((r,i)=>{ s += `<text class="svgnum" x="${Wd*0.52}" y="${TOP+i*RH+4}" text-anchor="middle" style="font-size:9.5px">${r}</text>`; });
+
+  // 合流して終点へ
+  const yE = TOP + RH*(ROWS.length-1), yT = yE + 80, xm = Wd*0.52;
+  Object.entries(LINES).forEach(([id,L])=>{ const x=Wd*L.x, w=k(L.end);
+    s += `<path d="M ${x} ${yE} V ${yE+22} L ${xm} ${yT-14} V ${yT}" fill="none" stroke="${acc(id).color}" stroke-width="${w}" stroke-linejoin="round"/>`; });
+  const endTotal = Object.values(LINES).reduce((t,L)=>t+L.end,0);
+  s += `<circle cx="${xm}" cy="${yT}" r="13" fill="var(--ink)"/><circle cx="${xm}" cy="${yT}" r="6" fill="#fff"/>`;
+  s += `<text class="svgtext" x="${xm-22}" y="${yT-2}" text-anchor="end" style="font-weight:700">1/27 時点の見込み</text>`;
+  s += `<text class="svgtext" x="${xm-22}" y="${yT+14}" text-anchor="end"><tspan class="svgnum" style="fill:var(--ink);font-size:12px">${yen(endTotal)}</tspan>（銀行2行分）</text>`;
+  svg.innerHTML = s;
+  svg.querySelectorAll('.hit').forEach(el=>el.addEventListener('click',()=>pick(el.dataset.row)));
+}
+function pick(r){
+  document.querySelectorAll('.row-hl').forEach(el=>el.classList.toggle('on', el.dataset.row===r));
+  const rows = Object.entries(LINES).map(([id,L])=>{ const i=ROWS.indexOf(r), e=L.ev[r], a=acc(id);
+    return `<div class="r"><span><i style="--c:${a.color}"></i>${a.name}${e?`：${e.to}`:''}</span><span class="num">${e?(e.dir==='in'?'+':'−')+fmt(e.amt)+' → ':''}${fmt(L.bal[i] + (e? (e.dir==='in'?e.amt:-e.amt):0))}</span></div>`; }).join('');
+  document.getElementById('detail').innerHTML = `<div class="r"><span><b>${r}</b></span><span class="sub">動いたあとの残高</span></div>` + rows;
+}
+document.getElementById('scale').onclick = e=>{ const v=e.target.dataset.v; if(!v) return; mode=v;
+  e.currentTarget.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===v)); draw(); };
+addEventListener('resize', draw); document.fonts.ready.then(draw); draw();
+</script>
+</body>
+</html>

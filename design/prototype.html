@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SCRUM WALLET 試作 — 表示の切り替え</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F2F4F1; --surface:#FFFFFF; --ink:#1F2A44; --sub:#5C6679; --line:#DCE1E2;
+    --water:#7FB3C8; --inkan:#C23B22; --ease:cubic-bezier(.2,.7,.2,1); --dur:.6s;
+    --font:"Zen Kaku Gothic New", system-ui, sans-serif; --mono:"IBM Plex Mono", ui-monospace, monospace;
+  }
+  @media (prefers-reduced-motion: reduce){ :root{ --dur:0s; } }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html{ background:#E1E5E4; }
+  body{ font-family:var(--font); color:var(--ink); line-height:1.5; -webkit-font-smoothing:antialiased; }
+  button,input{ font:inherit; color:inherit; }
+  .num{ font-family:var(--mono); font-variant-numeric:tabular-nums; }
+
+  .app{ max-width:430px; min-height:100vh; margin:0 auto; background:var(--bg); position:relative; overflow:hidden; padding-bottom:40px; }
+  @media (min-width:600px){ .app{ margin:24px auto; min-height:auto; border-radius:28px; box-shadow:0 20px 50px -24px rgba(31,42,68,.35); } }
+
+  header.top{ display:flex; justify-content:space-between; align-items:baseline; padding:18px 20px 6px; }
+  .brand{ font-weight:700; letter-spacing:.1em; font-size:14px; }
+  .today{ font-size:12px; color:var(--sub); }
+
+  /* 見る対象の切り替え */
+  .lens{ display:grid; grid-template-columns:repeat(3,1fr); margin:6px 16px 0; background:#E4E8E7; border-radius:12px; padding:3px; position:relative; }
+  .lens button{ border:0; background:none; padding:9px 0; font-size:14px; font-weight:500; border-radius:9px; position:relative; z-index:1; cursor:pointer; color:var(--sub); transition:color .3s; }
+  .lens button[aria-selected="true"]{ color:var(--ink); font-weight:700; }
+  .lens .knob{ position:absolute; top:3px; bottom:3px; left:3px; width:calc((100% - 6px)/3); background:var(--surface); border-radius:9px; box-shadow:0 1px 2px rgba(31,42,68,.12); transition:transform var(--dur) var(--ease); }
+
+  /* 条件の切り替え */
+  .controls{ display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px 4px; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:999px; background:var(--surface); padding:2px; }
+  .seg button{ border:0; background:none; padding:5px 11px; font-size:12.5px; border-radius:999px; cursor:pointer; color:var(--sub); white-space:nowrap; transition:background .25s, color .25s; }
+  .seg button[aria-pressed="true"]{ background:var(--ink); color:#fff; }
+  button:focus-visible, input:focus-visible{ outline:2px solid var(--water); outline-offset:2px; }
+
+  .panel{ display:none; }
+  .panel.active{ display:block; animation:enter .35s var(--ease); }
+  .panel.from-left{ animation-name:enterL; }
+  @keyframes enter{ from{ opacity:0; transform:translateX(18px); } }
+  @keyframes enterL{ from{ opacity:0; transform:translateX(-18px); } }
+  @media (prefers-reduced-motion: reduce){ .panel.active{ animation:none; } }
+
+  .headline{ padding:14px 20px 4px; }
+  .headline small{ display:block; font-size:12px; color:var(--sub); letter-spacing:.08em; }
+  .headline .big{ font-size:38px; font-weight:500; letter-spacing:-.01em; line-height:1.15; }
+  .headline .note{ font-size:12px; color:var(--sub); margin-top:2px; min-height:18px; }
+
+  /* ---------- いまあるお金 ---------- */
+  .chart{ position:relative; margin:8px 16px 0; height:300px; }
+  .blk{ position:absolute; border-radius:2px; transition:left var(--dur) var(--ease), bottom var(--dur) var(--ease), width var(--dur) var(--ease), height var(--dur) var(--ease), background-color var(--dur) var(--ease), opacity var(--dur) var(--ease); background:var(--c); }
+  .blk::after{ content:""; position:absolute; inset:0; border:1.5px solid var(--c); border-radius:2px; background:repeating-linear-gradient(135deg, var(--c) 0 1.5px, transparent 1.5px 6px); opacity:0; transition:opacity var(--dur) var(--ease); }
+  .blk.hatch{ background:color-mix(in srgb, var(--c) 10%, var(--bg)); }
+  .blk.hatch::after{ opacity:.9; }
+  .lbl{ position:absolute; font-size:11.5px; white-space:nowrap; transition:left var(--dur) var(--ease), bottom var(--dur) var(--ease), opacity .35s var(--ease); pointer-events:none; }
+  .lbl .num{ color:var(--sub); }
+  .lbl i{ display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:5px; background:var(--c); vertical-align:0; }
+  .lbl.h i{ background:repeating-linear-gradient(135deg, var(--c) 0 1.5px, transparent 1.5px 3.5px); outline:1px solid var(--c); }
+  .cap{ position:absolute; font-size:11px; text-align:center; transform:translateX(-50%); white-space:nowrap; transition:left var(--dur) var(--ease), bottom var(--dur) var(--ease), opacity .35s; color:var(--sub); }
+  .cap b{ display:block; font-family:var(--mono); font-weight:500; color:var(--ink); font-size:11px; }
+
+  .list{ margin:14px 16px 0; background:var(--surface); border-radius:14px; padding:6px 14px; }
+  .list h3{ font-size:11.5px; color:var(--sub); letter-spacing:.1em; font-weight:700; padding:8px 0 4px; }
+  .li{ display:flex; align-items:center; gap:10px; padding:9px 0; font-size:13.5px; border-top:1px solid var(--line); }
+  .li:first-of-type{ border-top:0; }
+  .li .grow{ flex:1; }
+  .li .num{ font-size:13px; }
+  .li.result{ border-top:2px solid var(--ink); font-weight:700; }
+  .chip{ width:22px; height:22px; border-radius:6px; display:grid; place-items:center; color:#fff; font-size:10px; font-weight:700; flex:none; background:var(--c); }
+  .li.off{ color:#9AA1AC; }
+  .li.off .num{ text-decoration:line-through; }
+  .toggle{ appearance:none; width:34px; height:20px; border-radius:999px; background:#CDD3D6; position:relative; cursor:pointer; flex:none; transition:background .25s; }
+  .toggle::after{ content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:transform .25s var(--ease); box-shadow:0 1px 2px rgba(0,0,0,.2); }
+  .toggle:checked{ background:var(--ink); }
+  .toggle:checked::after{ transform:translateX(14px); }
+  .sub{ font-size:11.5px; color:var(--sub); }
+
+  /* ---------- 支出・収入 ---------- */
+  .period{ display:flex; align-items:center; gap:4px; margin-left:auto; font-size:12.5px; }
+  .period button{ border:1px solid var(--line); background:var(--surface); width:28px; height:28px; border-radius:50%; cursor:pointer; }
+  .tx{ position:relative; margin:10px 16px 0; transition:height var(--dur) var(--ease); }
+  .seg-t{ position:absolute; border-radius:2px; background:var(--c); cursor:pointer; transition:left var(--dur) var(--ease), top var(--dur) var(--ease), width var(--dur) var(--ease), height var(--dur) var(--ease), opacity .3s; box-shadow:inset -1px 0 0 var(--bg), inset 0 1px 0 var(--bg); }
+  .seg-t.plan{ background:transparent; box-shadow:inset 0 0 0 1.5px var(--c); background-image:repeating-linear-gradient(90deg, transparent 0 3px, color-mix(in srgb, var(--c) 25%, transparent) 3px 4px); }
+  .seg-t.dim{ opacity:.18; }
+  .rl{ position:absolute; left:0; font-size:12.5px; display:flex; align-items:center; gap:6px; height:22px; transition:top var(--dur) var(--ease), opacity .3s; cursor:pointer; white-space:nowrap; }
+  .rl .chip{ width:18px; height:18px; font-size:9px; border-radius:5px; }
+  .rl i{ width:8px; height:8px; border-radius:2px; background:var(--c); display:inline-block; }
+  .rv{ position:absolute; right:0; font-size:12px; height:22px; line-height:22px; transition:top var(--dur) var(--ease), opacity .3s; }
+  .ax{ position:absolute; font-size:10px; color:var(--sub); font-family:var(--mono); transform:translateX(-50%); transition:opacity .3s; }
+  .todayline{ position:absolute; width:0; border-left:1px dashed var(--inkan); transition:opacity .3s; }
+  .todayline span{ position:absolute; top:-15px; left:-12px; font-size:10px; color:var(--inkan); white-space:nowrap; }
+
+  .flow{ display:block; margin:6px 8px 0; overflow:visible; transition:opacity .4s; }
+  .flow path{ stroke:none; transition:d var(--dur) var(--ease); }
+  .flow rect{ fill:#fff; stroke:var(--ink); stroke-width:2.5; transition:y var(--dur) var(--ease), height var(--dur) var(--ease); }
+  .flow text{ font-size:11px; fill:var(--ink); paint-order:stroke; stroke:var(--bg); stroke-width:4px; stroke-linejoin:round; transition:transform var(--dur) var(--ease), opacity .3s; }
+  .flow text .n{ font-family:var(--mono); fill:var(--sub); font-size:10.5px; }
+  .slider{ display:flex; align-items:center; gap:10px; margin:6px 20px 0; font-size:12.5px; }
+  .slider input{ flex:1; accent-color:var(--ink); }
+  .slider[hidden]{ display:none; }
+
+  /* 通帳の行 */
+  .book{ margin:16px 16px 0; background:#F7F9F6; border:1px solid #CBD6CD; border-radius:4px; }
+  .book .bh, .book .br{ display:grid; grid-template-columns:44px 1fr 92px 76px; padding:0 10px; font-size:12.5px; align-items:center; }
+  .book .bh{ font-size:10.5px; color:var(--sub); letter-spacing:.1em; padding-top:7px; padding-bottom:5px; border-bottom:1px solid #CBD6CD; }
+  .book .br{ padding-top:8px; padding-bottom:7px; border-bottom:1px solid #DFE7E0; }
+  .book .br:last-child{ border-bottom:0; }
+  .book .br > :last-child, .book .bh > :last-child{ text-align:right; }
+  .book .br.plan{ color:var(--sub); }
+  .book .br.plan > :last-child::before{ content:"予定 "; font-family:var(--font); font-size:10.5px; }
+  .book .m{ font-size:11.5px; color:var(--sub); display:flex; align-items:center; gap:5px; overflow:hidden; white-space:nowrap; }
+  .book .m i{ width:6px; height:6px; border-radius:50%; background:var(--c); flex:none; }
+  .book .memo{ display:flex; align-items:center; gap:6px; overflow:hidden; white-space:nowrap; }
+  .book .memo i{ width:8px; height:8px; border-radius:2px; background:var(--c); flex:none; }
+  .book .empty{ padding:14px 10px; font-size:12.5px; color:var(--sub); }
+  .filter{ display:flex; justify-content:space-between; align-items:center; margin:14px 18px -8px; font-size:12px; color:var(--sub); min-height:20px; }
+  .filter button{ border:0; background:none; color:var(--ink); text-decoration:underline; cursor:pointer; font-size:12px; }
+
+  .toast{ position:fixed; left:50%; bottom:28px; transform:translate(-50%,20px); background:var(--ink); color:#fff; font-size:13px; padding:9px 16px; border-radius:999px; opacity:0; transition:opacity .3s, transform .3s var(--ease); pointer-events:none; }
+  .toast.show{ opacity:1; transform:translate(-50%,0); }
+  .foot{ text-align:center; font-size:11px; color:#7A8290; padding:16px 0 28px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top"><span class="brand">SCRUM WALLET</span><span class="today">2026年12月17日</span></header>
+
+  <div class="lens" role="tablist" aria-label="見る対象">
+    <span class="knob" aria-hidden="true"></span>
+    <button role="tab" data-lens="stock" aria-selected="true">いまあるお金</button>
+    <button role="tab" data-lens="spend" aria-selected="false">支出</button>
+    <button role="tab" data-lens="income" aria-selected="false">収入</button>
+  </div>
+
+  <!-- いまあるお金 -->
+  <section class="panel active" id="p-stock" role="tabpanel">
+    <div class="controls">
+      <div class="seg" data-key="group"><button data-v="all">全体</button><button data-v="bank">銀行別</button></div>
+      <div class="seg" data-key="basis"><button data-v="actual">実際の残高</button><button data-v="true">真のお金</button></div>
+    </div>
+    <div class="headline">
+      <small id="s-label">真のお金</small>
+      <div class="big num" id="s-big">¥0</div>
+      <div class="note" id="s-note"></div>
+    </div>
+    <div class="chart" id="s-chart" aria-hidden="true"></div>
+    <div class="list" id="s-list"></div>
+  </section>
+
+  <!-- 支出・収入（同じ部品で描く） -->
+  <section class="panel" id="p-tx" role="tabpanel">
+    <div class="controls">
+      <div class="seg" id="t-group"></div>
+      <div class="period"><button data-p="-1" aria-label="前の月">‹</button><span>12月</span><button data-p="1" aria-label="次の月">›</button></div>
+    </div>
+    <div class="headline">
+      <small id="t-label">12月の支出</small>
+      <div class="big num" id="t-big">¥0</div>
+      <div class="note" id="t-note"></div>
+    </div>
+    <div class="slider" id="t-slider" hidden>
+      <span>12/1〜</span><input type="range" min="1" max="17" value="17" id="t-day" aria-label="何日までの流れを見るか"><span class="num" id="t-dayv">12/17</span>
+    </div>
+    <div class="tx" id="t-chart"></div>
+    <svg class="flow" id="t-flow" aria-hidden="true"></svg>
+    <div class="filter" id="t-filter"></div>
+    <div class="book" id="t-book"></div>
+  </section>
+</div>
+<p class="foot">試作です。金額・口座はすべて架空のものです。</p>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= データ（架空） ================= */
+const ACC = [
+  { id:'smbc',    name:'三井住友', short:'三', color:'#0B6E4F', bal:212000 },
+  { id:'rakuten', name:'楽天銀行', short:'楽', color:'#BF0000', bal: 86000 },
+  { id:'cash',    name:'現金',     short:'現', color:'#8A93A0', bal: 14000 },
+  { id:'paypay',  name:'PayPay',   short:'P',  color:'#F25C54', bal:  9000 },
+  { id:'suica',   name:'Suica',    short:'S',  color:'#6BA539', bal:  6000 },
+];
+const UNASSIGNED = '#4A5670';
+const DED_TYPES = [
+  { key:'card_fixed', name:'クレカ確定分' },
+  { key:'card_open',  name:'クレカ未確定分' },
+  { key:'fixed',      name:'次の給料日までの固定費' },
+  { key:'joint',      name:'共同財布' },
+  { key:'saving',     name:'今月の貯金予定額' },
+];
+const DED = [
+  { id:'d1', type:'card_fixed', name:'楽天カード 12/27',          acc:'rakuten', amt:48300 },
+  { id:'d2', type:'card_open',  name:'楽天カード 1/27',           acc:'rakuten', amt:12400 },
+  { id:'d3', type:'card_open',  name:'三井住友カード 1/26',       acc:'smbc',    amt:21900 },
+  { id:'d4', type:'fixed',      name:'サブスク・通信費',          acc:'smbc',    amt: 9800 },
+  { id:'d5', type:'joint',      name:'共同財布（デート・旅行）',  acc:null,      amt:25000 },
+  { id:'d6', type:'saving',     name:'今月の貯金予定額',          acc:null,      amt:30000 },
+];
+
+const SPEND_CATS = {
+  food:{name:'食費',color:'#5B8DB8'}, eat:{name:'外食',color:'#E0A458'}, date:{name:'デート',color:'#C76B8A'},
+  daily:{name:'日用品',color:'#8DA36B'}, trans:{name:'交通',color:'#6C7A89'}, hobby:{name:'趣味',color:'#9C7BC0'}, sub:{name:'サブスク',color:'#4FA3A5'},
+};
+const INCOME_CATS = {
+  salary:{name:'給与',color:'#3E6FA0'}, side:{name:'副業',color:'#4FA3A5'}, point:{name:'ポイント',color:'#E0A458'}, settle:{name:'デート代の精算',color:'#C76B8A'},
+};
+// 支払い手段。bank = そのお金が最終的に出ていく口座（線の色になる）
+const METHODS = {
+  smbc_card:{name:'三井住友カード',short:'三',bank:'smbc'}, rakuten_card:{name:'楽天カード',short:'楽',bank:'rakuten'},
+  rakuten_debit:{name:'楽天デビット',short:'楽',bank:'rakuten'}, paypay:{name:'PayPay',short:'P',bank:'paypay'},
+  cash:{name:'現金',short:'現',bank:'cash'}, suica:{name:'Suica',short:'S',bank:'suica'},
+};
+const accColor = id => ACC.find(a=>a.id===id).color;
+
+const mk = (rows) => rows.map((r,i)=>({ id:i, d:r[0], cat:r[1], via:r[2], amt:r[3], memo:r[4], plan:!!r[5] }));
+const SPEND = mk([
+  [1,'food','paypay',2380,'スーパー'],[1,'trans','suica',420,'電車'],[2,'eat','rakuten_card',1150,'昼食'],
+  [3,'daily','rakuten_debit',1680,'ドラッグストア'],[5,'sub','rakuten_card',1490,'動画配信'],[5,'food','paypay',3120,'スーパー'],
+  [6,'date','smbc_card',8400,'映画と夕食'],[7,'trans','suica',840,'電車'],[8,'eat','cash',980,'ラーメン'],
+  [9,'food','paypay',1860,'コンビニ'],[10,'hobby','smbc_card',6200,'書籍'],[11,'eat','rakuten_card',1320,'昼食'],
+  [12,'food','paypay',4210,'スーパー'],[13,'date','smbc_card',12600,'水族館'],[13,'trans','suica',1260,'電車'],
+  [14,'daily','rakuten_debit',2340,'日用品'],[15,'eat','cash',1500,'定食'],[15,'sub','rakuten_card',980,'音楽配信'],
+  [16,'food','paypay',2760,'スーパー'],[17,'eat','rakuten_card',1240,'昼食'],[17,'trans','suica',420,'電車'],
+  [20,'date','smbc_card',15000,'クリスマスの夕食',1],[24,'hobby','rakuten_card',4800,'プレゼント',1],[28,'sub','rakuten_card',1200,'クラウド保存',1],
+]);
+const INCOME = mk([
+  [3,'point','paypay',1200,'ポイント還元'],[10,'side','rakuten',38000,'副業の報酬'],
+  [14,'settle','paypay',6500,'デート代の精算'],[25,'salary','smbc',280000,'12月分の給与',1],
+]);
+
+/* ================= 共通 ================= */
+const $ = s => document.querySelector(s);
+const fmt = n => Math.round(n).toLocaleString('ja-JP');
+const yen = n => '¥' + fmt(n);
+const sum = (a,f=x=>x) => a.reduce((s,x)=>s+f(x),0);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TODAY = 17;
+
+const state = {
+  lens:'stock', group:'all', basis:'true',
+  on:{ card_fixed:true, card_open:true, fixed:true, joint:true, saving:true },
+  tgroup:{ spend:'cat', income:'cat' }, sel:null, day:TODAY,
+};
+
+function countTo(el, to){
+  const from = +(el.dataset.v||0); el.dataset.v = to;
+  cancelAnimationFrame(el._raf);
+  if(reduceMotion){ el.textContent = yen(to); return; }
+  const t0 = performance.now(), dur = 600;
+  const step = t => { const p = Math.min(1,(t-t0)/dur), e = 1-Math.pow(1-p,3);
+    el.textContent = yen(from+(to-from)*e); if(p<1) el._raf = requestAnimationFrame(step); };
+  el._raf = requestAnimationFrame(step);
+}
+function node(parent, key, cls, tag='div'){
+  let el = parent.querySelector(`[data-k="${key}"]`);
+  if(!el){ el = document.createElement(tag); el.dataset.k = key; el.className = cls; parent.appendChild(el); el._new = true; }
+  else el._new = false;
+  return el;
+}
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1800); }
+function syncSeg(seg, v){ seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===v)); }
+
+/* ================= いまあるお金 ================= */
+function renderStock(){
+  const chart = $('#s-chart'), W = chart.clientWidth, H = 236, BASE = 36; // BASE = 下の見出し分
+  const isTrue = state.basis==='true';
+  const active = d => isTrue && state.on[d.type];
+  const assignedOf = id => sum(DED.filter(d=>d.acc===id && active(d)), d=>d.amt);
+  const total = sum(ACC, a=>a.bal);
+  const dedSum = sum(DED.filter(active), d=>d.amt);
+  const trueTotal = total - dedSum;
+  const unassigned = DED.filter(d=>!d.acc && active(d));
+
+  const place = (el, x, y, w, h) => { el.style.left=x+'px'; el.style.bottom=(BASE+y)+'px'; el.style.width=w+'px'; el.style.height=Math.max(0,h)+'px'; };
+  const labels = []; // 右側の注記（全体表示のとき）
+  chart.querySelectorAll('.cap,.lbl').forEach(e=>e.style.opacity=0);
+
+  if(state.group==='all'){
+    const cw = Math.min(118, W*0.34), x = 8, s = H/total;
+    const bandScale = isTrue ? trueTotal/(total - sum(DED.filter(d=>d.acc && active(d)),d=>d.amt)) : 1;
+    let y = 0;
+    ACC.forEach(a=>{
+      const el = node(chart,'b-'+a.id,'blk'); const h = (a.bal-assignedOf(a.id))*bandScale*s;
+      el.style.setProperty('--c', isTrue ? 'var(--ink)' : a.color); el.classList.remove('hatch');
+      el.style.opacity = 1; place(el, x, y, cw, h - (isTrue?0:1));
+      if(!isTrue) labels.push({ y:y+h/2, html:`<i style="--c:${a.color}"></i>${a.name} <span class="num">${fmt(a.bal)}</span>` });
+      a._top = y + h; y += h;
+    });
+    if(isTrue) labels.push({ y:y/2, html:`<i style="--c:var(--ink)"></i><b>真のお金</b> <span class="num">${fmt(trueTotal)}</span>` });
+    DED.forEach(d=>{
+      const el = node(chart,'p-'+d.id,'blk'); const c = d.acc ? accColor(d.acc) : UNASSIGNED;
+      el.style.setProperty('--c', c);
+      if(active(d)){ const h=d.amt*s; el.classList.add('hatch'); el.style.opacity=1; place(el, x, y+1, cw, h-1);
+        labels.push({ y:y+h/2, html:`<i style="--c:${c}"></i>${d.name} <span class="num">−${fmt(d.amt)}</span>`, h:true }); y += h; }
+      else { el.classList.remove('hatch'); el.style.opacity=0; const a = ACC.find(a=>a.id===d.acc); place(el, x, a? a._top : y, cw, 0); }
+    });
+    // 注記の重なりをほどく（下から順に最低14pxずつ空ける）
+    labels.sort((a,b)=>a.y-b.y); let last = -99;
+    labels.forEach((l,i)=>{ l.y = Math.max(l.y, last+15); last = l.y;
+      const el = node(chart,'L-'+i,'lbl'); el.innerHTML = l.html; el.classList.toggle('h', !!l.h);
+      el.style.left = (x+cw+12)+'px'; el.style.bottom = (BASE+l.y-8)+'px'; el.style.opacity = 1; });
+    const cap = node(chart,'c-all','cap'); cap.innerHTML = '全体'; cap.style.left=(x+cw/2)+'px'; cap.style.bottom='8px'; cap.style.opacity=1;
+  } else {
+    const cols = ACC.map(a=>({ a })); if(unassigned.length) cols.push({ un:true });
+    const gap = 10, cw = (W - gap*(cols.length-1)) / cols.length;
+    const s = H / Math.max(...ACC.map(a=>a.bal));
+    cols.forEach((c,i)=>{ c.x = i*(cw+gap); });
+    ACC.forEach((a,i)=>{
+      const x = cols[i].x, h = (a.bal-assignedOf(a.id))*s;
+      const el = node(chart,'b-'+a.id,'blk'); el.style.setProperty('--c', a.color); el.classList.remove('hatch'); el.style.opacity=1;
+      place(el, x, 0, cw, h);
+      let y = h;
+      DED.filter(d=>d.acc===a.id).forEach(d=>{
+        const p = node(chart,'p-'+d.id,'blk'); p.style.setProperty('--c', a.color);
+        if(active(d)){ p.classList.add('hatch'); p.style.opacity=1; place(p, x, y+2, cw, d.amt*s-2); y += d.amt*s; }
+        else { p.classList.remove('hatch'); p.style.opacity=0; place(p, x, h, cw, 0); }
+      });
+      const cap = node(chart,'c-'+a.id,'cap');
+      cap.innerHTML = `${a.name}<b>${fmt(a.bal-assignedOf(a.id))}</b>`;
+      cap.style.left = (x+cw/2)+'px'; cap.style.bottom = '0px'; cap.style.opacity = 1;
+    });
+    const ux = unassigned.length ? cols[cols.length-1].x : W - cw;
+    let y = 0;
+    DED.filter(d=>!d.acc).forEach(d=>{
+      const p = node(chart,'p-'+d.id,'blk'); p.style.setProperty('--c', UNASSIGNED);
+      if(active(d)){ p.classList.add('hatch'); p.style.opacity=1; place(p, ux, y, cw, d.amt*s-2); y += d.amt*s; }
+      else { p.classList.remove('hatch'); p.style.opacity=0; place(p, ux, y, cw, 0); }
+    });
+    if(unassigned.length){ const cap = node(chart,'c-un','cap'); cap.innerHTML = `取り分け<b>−${fmt(sum(unassigned,d=>d.amt))}</b>`;
+      cap.style.left=(ux+cw/2)+'px'; cap.style.bottom='0px'; cap.style.opacity=1; }
+  }
+
+  // 見出しと一覧
+  $('#s-label').textContent = isTrue ? '真のお金' : '実際の残高';
+  countTo($('#s-big'), isTrue ? trueTotal : total);
+  $('#s-note').textContent = isTrue ? `実際の残高 ${yen(total)} から ${yen(dedSum)} を差し引いています` : '口座・財布にいま入っている金額の合計です';
+
+  const list = $('#s-list');
+  if(isTrue){
+    list.innerHTML = `<h3>差し引く項目</h3>` + DED_TYPES.map(t=>{
+      const items = DED.filter(d=>d.type===t.key), on = state.on[t.key];
+      return items.map((d,j)=>`<label class="li ${on?'':'off'}">
+        <span class="chip" style="--c:${d.acc?accColor(d.acc):UNASSIGNED}">${d.acc?ACC.find(a=>a.id===d.acc).short:'取'}</span>
+        <span class="grow">${d.name}<br><span class="sub">${t.name}${d.acc?'':'・口座に割り当てない'}</span></span>
+        <span class="num">−${fmt(d.amt)}</span>
+        ${j===0?`<input type="checkbox" class="toggle" data-type="${t.key}" ${on?'checked':''} aria-label="${t.name}を差し引く">`:'<span style="width:34px"></span>'}
+      </label>`).join('');
+    }).join('') + `<div class="li result"><span class="grow">真のお金</span><span class="num">${yen(trueTotal)}</span></div>`;
+  } else {
+    list.innerHTML = `<h3>口座・財布</h3>` + ACC.map(a=>`<div class="li"><span class="chip" style="--c:${a.color}">${a.short}</span><span class="grow">${a.name}</span><span class="num">${fmt(a.bal)}</span></div>`).join('')
+      + `<div class="li result"><span class="grow">合計</span><span class="num">${yen(total)}</span></div>`;
+  }
+}
+$('#s-list').addEventListener('change', e=>{ const t=e.target.dataset.type; if(t){ state.on[t]=e.target.checked; renderStock(); } });
+
+/* ================= 支出・収入 ================= */
+const GROUPS = {
+  spend:[['cat','カテゴリ'],['day','日付'],['via','支払い手段'],['flow','流れ']],
+  income:[['cat','収入源'],['day','日付'],['via','入金先'],['flow','流れ']],
+};
+function txCtx(){
+  const kind = state.lens, data = kind==='spend' ? SPEND : INCOME, cats = kind==='spend' ? SPEND_CATS : INCOME_CATS;
+  const viaInfo = v => kind==='spend'
+    ? { name:METHODS[v].name, short:METHODS[v].short, color:accColor(METHODS[v].bank), bank:METHODS[v].bank }
+    : { ...ACC.find(a=>a.id===v), bank:v };
+  return { kind, data, cats, viaInfo };
+}
+function groupKey(t, g, ctx){ return g==='cat' ? t.cat : g==='via' ? t.via : g==='day' ? t.d : null; }
+
+function renderTx(){
+  const ctx = txCtx(), g = state.tgroup[ctx.kind];
+  const seg = $('#t-group');
+  seg.innerHTML = GROUPS[ctx.kind].map(([v,l])=>`<button data-v="${v}">${l}</button>`).join(''); syncSeg(seg, g);
+
+  const done = ctx.data.filter(t=>!t.plan), plan = ctx.data.filter(t=>t.plan);
+  $('#t-label').textContent = ctx.kind==='spend' ? '12月の支出（確定分）' : '12月の収入（確定分）';
+  countTo($('#t-big'), sum(done,t=>t.amt));
+  $('#t-note').textContent = plan.length ? `予定を含めると ${yen(sum(ctx.data,t=>t.amt))}（点線は予定）` : '';
+
+  const chart = $('#t-chart'), flow = $('#t-flow'), isFlow = g==='flow';
+  $('#t-slider').hidden = !isFlow;
+  chart.style.opacity = isFlow ? 0 : 1; chart.style.pointerEvents = isFlow ? 'none' : '';
+  flow.style.opacity = isFlow ? 1 : 0;
+  // 支出と収入でタイルを使い分ける（前の種類のタイルは消す）
+  chart.querySelectorAll('[data-kind]').forEach(el=>{ if(el.dataset.kind!==ctx.kind) el.remove(); });
+
+  if(isFlow){ chart.style.height='0px'; renderFlow(ctx); }
+  else { flow.style.height='0px'; flow.innerHTML=''; renderTiles(ctx, g); }
+  renderBook(ctx, g);
+}
+
+function renderTiles(ctx, g){
+  const chart = $('#t-chart'), W = chart.clientWidth;
+  const LW = 124, VW = 60, PW = W - LW - VW - 8;
+  chart.querySelectorAll('.rl,.rv,.ax,.todayline').forEach(e=>e.style.opacity=0);
+  const sel = state.sel && state.sel.g===g ? state.sel.v : null;
+  const tiles = ctx.data.map(t=>{ const el = node(chart, ctx.kind+'-t'+t.id, 'seg-t'); el.dataset.kind = ctx.kind;
+    el.style.setProperty('--c', ctx.cats[t.cat].color); el.classList.toggle('plan', t.plan);
+    el.title = `${t.d}日 ${t.memo} ${yen(t.amt)}`; el.onclick = () => select(g, groupKey(t,g,ctx));
+    el.classList.toggle('dim', sel!==null && String(groupKey(t,g,ctx))!==String(sel)); return { t, el }; });
+  const catOrder = Object.keys(ctx.cats);
+  const ord = (a,b) => catOrder.indexOf(a.t.cat)-catOrder.indexOf(b.t.cat) || a.t.plan-b.t.plan || b.t.amt-a.t.amt;
+
+  if(g==='day'){
+    const H = 170, TOP = 18, x0 = 0, dw = W/31;
+    const byDay = {}; tiles.forEach(o=>(byDay[o.t.d] ||= []).push(o));
+    const max = Math.max(...Object.values(byDay).map(a=>sum(a,o=>o.t.amt)));
+    const s = H / max;
+    Object.entries(byDay).forEach(([d,arr])=>{ let y = 0; arr.sort(ord).forEach(o=>{ const h = o.t.amt*s;
+      Object.assign(o.el.style,{ left:(x0+(d-1)*dw+1)+'px', width:(dw-2)+'px', top:(TOP+H-y-h)+'px', height:Math.max(h,1.5)+'px' }); y += h; }); });
+    [1,5,10,15,20,25,31].forEach(d=>{ const a = node(chart,'ax-'+d,'ax'); a.textContent=d; a.style.left=((d-.5)*dw)+'px'; a.style.top=(TOP+H+6)+'px'; a.style.opacity=1; });
+    const tl = node(chart,'today','todayline'); tl.innerHTML='<span>今日</span>'; tl.style.left=(TODAY*dw+.5)+'px'; tl.style.top=TOP+'px'; tl.style.height=H+'px'; tl.style.opacity=1;
+    chart.style.height = (TOP+H+24)+'px';
+  } else {
+    const groups = {}; tiles.forEach(o=>(groups[o.t[g]] ||= []).push(o));
+    const keys = Object.keys(groups).sort((a,b)=>sum(groups[b],o=>o.t.amt)-sum(groups[a],o=>o.t.amt));
+    const max = Math.max(...keys.map(k=>sum(groups[k],o=>o.t.amt))); const s = PW/max, RH = 22, GAP = 12;
+    keys.forEach((k,i)=>{
+      const top = i*(RH+GAP); let x = LW;
+      groups[k].sort(ord).forEach(o=>{ const w=o.t.amt*s; Object.assign(o.el.style,{ left:x+'px', width:Math.max(w,1.5)+'px', top:top+'px', height:RH+'px' }); x += w; });
+      const lab = node(chart, `${ctx.kind}-${g}-l-${k}`, 'rl'); lab.dataset.kind = ctx.kind;
+      if(g==='cat') lab.innerHTML = `<i style="--c:${ctx.cats[k].color}"></i>${ctx.cats[k].name}`;
+      else { const v = ctx.viaInfo(k); lab.innerHTML = `<span class="chip" style="--c:${v.color}">${v.short}</span>${v.name}`; }
+      lab.style.top = top+'px'; lab.style.opacity = sel!==null && sel!==k ? .4 : 1; lab.onclick = () => select(g,k);
+      const val = node(chart, `${ctx.kind}-${g}-v-${k}`, 'rv num'); val.dataset.kind = ctx.kind;
+      val.textContent = fmt(sum(groups[k].filter(o=>!o.t.plan),o=>o.t.amt)); val.style.top = top+'px'; val.style.opacity = 1;
+    });
+    chart.style.height = (keys.length*(RH+GAP))+'px';
+  }
+}
+
+function select(g, v){
+  state.sel = state.sel && state.sel.g===g && String(state.sel.v)===String(v) ? null : { g, v:String(v) };
+  renderTx();
+}
+
+/* ---------- 路線図（線の太さ＝金額、線の色＝お金が出ていく口座） ---------- */
+function renderFlow(ctx){
+  const svg = $('#t-flow'), W = svg.parentElement.clientWidth - 16;
+  const full = ctx.data.filter(t=>!t.plan), cur = full.filter(t=>t.d<=state.day);
+  const trunk = ctx.kind==='spend' ? { key:'_t', label:'今月の支出' } : { key:'_t', label:'今月の収入' };
+  const cols = ctx.kind==='spend'
+    ? [ t=>trunk, t=>({ key:t.via, label:ctx.viaInfo(t.via).name }), t=>({ key:t.cat, label:ctx.cats[t.cat].name }) ]
+    : [ t=>({ key:t.cat, label:ctx.cats[t.cat].name }), t=>({ key:t.via, label:ctx.viaInfo(t.via).name }), t=>trunk ];
+  const colorOf = t => ctx.viaInfo(t.via).color;
+
+  // 並び順と線の組は月全体で決め、スライダーでは太さだけ変える
+  const nodes = cols.map(()=>new Map()), links = new Map();
+  full.forEach(t=>{ cols.forEach((f,ci)=>{ const n=f(t); if(!nodes[ci].has(n.key)) nodes[ci].set(n.key,{...n,ci,full:0,amt:0}); nodes[ci].get(n.key).full += t.amt; });
+    for(let ci=0; ci<cols.length-1; ci++){ const a=cols[ci](t).key, b=cols[ci+1](t).key, c=colorOf(t), k=`${ci}|${a}|${b}|${c}`;
+      if(!links.has(k)) links.set(k,{k,ci,a,b,color:c,amt:0}); } });
+  cur.forEach(t=>{ cols.forEach((f,ci)=>{ nodes[ci].get(f(t).key).amt += t.amt; });
+    for(let ci=0; ci<cols.length-1; ci++){ links.get(`${ci}|${cols[ci](t).key}|${cols[ci+1](t).key}|${colorOf(t)}`).amt += t.amt; } });
+  const colNodes = nodes.map(m=>[...m.values()].sort((a,b)=>b.full-a.full));
+  colNodes.forEach(arr=>arr.forEach((n,i)=>n.i=i));
+
+  const GAP = 22, maxN = Math.max(...colNodes.map(a=>a.length));
+  const totalFull = sum(full,t=>t.amt), avail = 300 - GAP*(maxN-1), k = avail/totalFull;
+  const HGT = 300 + 30;
+  const xs = ctx.kind==='spend' ? [14, W*0.40, W-104] : [14, W*0.40, W-104];
+  colNodes.forEach((arr,ci)=>{
+    const h = sum(arr,n=>Math.max(n.amt*k,3)) + GAP*(arr.length-1); let y = 22 + (300-h)/2;
+    arr.forEach(n=>{ n.h = Math.max(n.amt*k,3); n.y = y; n.x = xs[ci]; n.oc = n.y; n.ic = n.y; y += n.h + GAP; });
+  });
+  const byKey = (ci,key) => nodes[ci].get(key);
+  const colorRank = c => ACC.findIndex(a=>a.color===c);
+  const L = [...links.values()];
+  // 出口と入口で、線を上から順に積む
+  L.sort((p,q)=>p.ci-q.ci || byKey(p.ci,p.a).i-byKey(q.ci,q.a).i || byKey(p.ci+1,p.b).i-byKey(q.ci+1,q.b).i || colorRank(p.color)-colorRank(q.color));
+  L.forEach(l=>{ const s=byKey(l.ci,l.a), w=l.amt*k; l.w=w; l.y0=s.oc+w/2; s.oc+=w; });
+  [...L].sort((p,q)=>p.ci-q.ci || byKey(p.ci+1,p.b).i-byKey(q.ci+1,q.b).i || byKey(p.ci,p.a).i-byKey(q.ci,q.a).i || colorRank(p.color)-colorRank(q.color))
+    .forEach(l=>{ const t=byKey(l.ci+1,l.b); l.y1=t.ic+l.w/2; t.ic+=l.w; });
+
+  svg.setAttribute('viewBox', `0 0 ${W} ${HGT}`); svg.style.height = HGT+'px'; svg.setAttribute('width', W);
+  const ns = 'http://www.w3.org/2000/svg';
+  const get = (key, tag) => { let el = svg.querySelector(`[data-k="${key}"]`); if(!el){ el=document.createElementNS(ns,tag); el.dataset.k=key; svg.appendChild(el);} return el; };
+  L.forEach(l=>{
+    const s=byKey(l.ci,l.a), t=byKey(l.ci+1,l.b), xa=s.x+6, xb=t.x-6, bend=Math.min(18,(xb-xa)/4);
+    // 太い線は「帯」として塗る（太い線を曲げると角がはみ出すため）
+    const h = Math.max(l.w, l.amt?1:0)/2;
+    const d = `M ${xa} ${l.y0-h} H ${xa+bend} L ${xb-bend} ${l.y1-h} H ${xb} V ${l.y1+h} H ${xb-bend} L ${xa+bend} ${l.y0+h} H ${xa} Z`;
+    const p = get('l'+l.k,'path'); p.style.fill = l.color; p.style.d = `path("${d}")`;
+  });
+  colNodes.flat().forEach(n=>{
+    const r = get(`n${n.ci}-${n.key}`,'rect'); r.setAttribute('x', n.x-6); r.setAttribute('width', 12); r.setAttribute('rx', 6);
+    r.style.y = (n.y-3)+'px'; r.style.height = (n.h+6)+'px';
+    // 文字は最後に描いて線の上に出す
+    const tx = get(`t${n.ci}-${n.key}`,'text'); const last = n.ci===cols.length-1;
+    tx.innerHTML = `${n.label} <tspan class="n">${fmt(n.amt)}</tspan>`;
+    tx.setAttribute('x',0); tx.setAttribute('y',0);
+    tx.style.transform = last ? `translate(${n.x+12}px, ${n.y+n.h/2+4}px)` : `translate(${n.x-4}px, ${n.y-8}px)`;
+    svg.appendChild(tx);
+  });
+}
+$('#t-day').addEventListener('input', e=>{ state.day=+e.target.value; $('#t-dayv').textContent=`12/${state.day}`; renderTx(); });
+
+/* ---------- 通帳の行 ---------- */
+function renderBook(ctx, g){
+  let rows = [...ctx.data].sort((a,b)=>a.d-b.d||a.id-b.id);
+  const f = $('#t-filter');
+  if(g==='flow'){ rows = rows.filter(t=>!t.plan && t.d<=state.day); f.innerHTML = `<span>12/1〜12/${state.day} の明細</span>`; }
+  else if(state.sel && state.sel.g===g){
+    rows = rows.filter(t=>String(groupKey(t,g,ctx))===state.sel.v);
+    const v = state.sel.v, name = g==='cat' ? ctx.cats[v].name : g==='via' ? ctx.viaInfo(v).name : `12/${v}`;
+    f.innerHTML = `<span>${name} の明細</span><button type="button" id="t-clear">すべて表示</button>`;
+  } else f.innerHTML = `<span>タイルか項目名を押すと、その明細だけを表示します</span>`;
+  $('#t-book').innerHTML = `<div class="bh"><span>日付</span><span>摘要</span><span>${ctx.kind==='spend'?'支払い':'入金先'}</span><span>金額</span></div>` +
+    (rows.length ? rows.map(t=>{ const v = ctx.viaInfo(t.via);
+      return `<div class="br ${t.plan?'plan':''}"><span class="num">12/${t.d}</span><span class="memo"><i style="--c:${ctx.cats[t.cat].color}"></i>${t.memo}</span><span class="m"><i style="--c:${v.color}"></i>${v.name}</span><span class="num">${fmt(t.amt)}</span></div>`; }).join('')
+      : `<div class="empty">この条件の明細はありません。</div>`);
+  const c = $('#t-clear'); if(c) c.onclick = () => { state.sel=null; renderTx(); };
+}
+
+/* ================= 切り替え ================= */
+const LENSES = ['stock','spend','income'];
+function setLens(l){
+  const prev = LENSES.indexOf(state.lens), next = LENSES.indexOf(l);
+  if(prev===next) return;
+  state.lens = l; state.sel = null;
+  document.querySelectorAll('.lens button').forEach(b=>b.setAttribute('aria-selected', b.dataset.lens===l));
+  $('.lens .knob').style.transform = `translateX(${next*100}%)`;
+  const show = l==='stock' ? $('#p-stock') : $('#p-tx'), hide = l==='stock' ? $('#p-tx') : $('#p-stock');
+  hide.classList.remove('active');
+  show.classList.remove('active','from-left'); void show.offsetWidth;
+  show.classList.toggle('from-left', next<prev); show.classList.add('active');
+  if(l==='stock') renderStock();
+  else { $('#t-chart').innerHTML=''; $('#t-flow').innerHTML=''; renderTx(); }
+}
+document.querySelectorAll('.lens button').forEach(b=>b.onclick=()=>setLens(b.dataset.lens));
+document.querySelectorAll('#p-stock .seg').forEach(seg=>{
+  syncSeg(seg, state[seg.dataset.key]);
+  seg.onclick = e => { const v=e.target.dataset.v; if(!v) return; state[seg.dataset.key]=v; syncSeg(seg,v); renderStock(); };
+});
+$('#t-group').onclick = e => { const v=e.target.dataset.v; if(!v) return; state.tgroup[state.lens]=v; state.sel=null; renderTx(); };
+document.querySelectorAll('.period button').forEach(b=>b.onclick=()=>toast('試作では12月のみ表示できます'));
+
+// 左右のスワイプで見る対象を切り替える
+let sx=null, sy=null;
+document.querySelector('.app').addEventListener('touchstart', e=>{ sx=e.touches[0].clientX; sy=e.touches[0].clientY; }, {passive:true});
+document.querySelector('.app').addEventListener('touchend', e=>{
+  if(sx===null || e.target.closest('input[type=range]')) return;
+  const dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy; sx=null;
+  if(Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*1.5){ const i=LENSES.indexOf(state.lens)+(dx<0?1:-1); if(LENSES[i]) setLens(LENSES[i]); }
+});
+let rz; addEventListener('resize', ()=>{ clearTimeout(rz); rz=setTimeout(()=> state.lens==='stock'?renderStock():renderTx(), 120); });
+
+document.fonts.ready.then(()=>renderStock());
+renderStock();
+</script>
+</body>
+</html>

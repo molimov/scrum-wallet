@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案4 集合（入れ子の円） — SCRUM WALLET</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .dot{ cursor:pointer; }
+  .set-label{ font-size:11.5px; font-weight:700; paint-order:stroke; stroke:var(--bg); stroke-width:4px; stroke-linejoin:round; pointer-events:none; }
+  .set-num{ font-family:var(--mono); font-size:10.5px; fill:var(--sub); paint-order:stroke; stroke:var(--bg); stroke-width:4px; pointer-events:none; }
+  .legend{ display:flex; flex-wrap:wrap; gap:6px 12px; padding:8px 20px 0; font-size:11.5px; color:var(--sub); }
+  .legend i{ display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--c); margin-right:4px; vertical-align:-1px; }
+  .legend .ring{ background:none; border:2px solid var(--gold); width:11px; height:11px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><a href="index.html">‹ 一覧へ</a><span>2026年12月17日</span></div>
+  <div class="title"><small>案 4・支出</small><h1>集合（入れ子の円）</h1>
+    <p>1件の支出を1つの粒にし、同じまとまりの粒を大きな円に集めます。まとめ方を変えると、粒が別の円へ移動します。</p></div>
+  <dl class="about">
+    <dt>参考にしたもの</dt><dd>入れ子の円（サークルパッキング）と、集合を円で表すオイラー図。</dd>
+    <dt>向いていること</dt><dd>共同財布のように、口座とは別の次元のラベルを見せること。金の輪が付いた粒が共同財布の支出で、どの円に入っても輪は残ります。</dd>
+    <dt>弱いところ</dt><dd>円の面積は大小の比較がしにくく、金額の正確な読み取りには向きません。</dd>
+  </dl>
+  <div class="controls">
+    <div class="seg" id="by"><button data-v="via" aria-pressed="true">支払い手段</button><button data-v="cat" aria-pressed="false">カテゴリ</button><button data-v="joint" aria-pressed="false">共同財布</button></div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="stage"><svg id="pk"></svg></div>
+  <div class="detail" id="detail"><div class="empty">粒を押すと明細を表示します。</div></div>
+</div>
+<p class="foot">試作です。金額・口座はすべて架空のものです。</p>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="data.js"></script>
+<script>
+const { SPEND, CATS, METHODS, viaColor, fmt, sum } = W;
+document.getElementById('legend').innerHTML = Object.values(CATS).map(c=>`<span><i style="--c:${c.color}"></i>${c.name}</span>`).join('') + '<span><i class="ring"></i>共同財布</span>';
+let by = 'via';
+const svg = d3.select('#pk');
+const groupOf = t => by==='via' ? t.via : by==='cat' ? t.cat : (t.joint ? 'yes' : 'no');
+const groupName = k => by==='via' ? METHODS[k].name : by==='cat' ? CATS[k].name : (k==='yes' ? '共同財布ラベルあり' : 'ラベルなし');
+const groupColor = k => by==='via' ? viaColor(k) : by==='cat' ? CATS[k].color : (k==='yes' ? '#B88A3B' : '#8A93A0');
+
+function draw(){
+  const Wd = document.querySelector('.stage').clientWidth, Ht = Wd*1.02;
+  svg.attr('viewBox',`0 0 ${Wd} ${Ht}`).style('height',Ht+'px');
+  const root = d3.hierarchy({ children: d3.groups(SPEND, groupOf).map(([k,rows])=>({ k, children:rows.map(t=>({t})) })) })
+    .sum(d=>d.t ? d.t.amt : 0).sort((a,b)=>b.value-a.value);
+  d3.pack().size([Wd,Ht]).padding(d=>d.depth===0?14:2.5)(root);
+  const T = d3.transition().duration(matchMedia('(prefers-reduced-motion: reduce)').matches?0:800).ease(d3.easeCubicInOut);
+
+  svg.selectAll('circle.set').data(root.children, d=>by+d.data.k).join(
+    en=>en.append('circle').attr('class','set').attr('r',0).attr('cx',d=>d.x).attr('cy',d=>d.y), up=>up, ex=>ex.transition(T).attr('r',0).remove())
+    .attr('fill',d=>groupColor(d.data.k)).attr('fill-opacity',.08).attr('stroke',d=>groupColor(d.data.k)).attr('stroke-width',1.5)
+    .attr('stroke-dasharray',d=>by==='joint'&&d.data.k==='yes'?'5 3':null)
+    .transition(T).attr('cx',d=>d.x).attr('cy',d=>d.y).attr('r',d=>d.r);
+  svg.selectAll('circle.dot').data(root.leaves(), d=>d.data.t.id).join(
+    en=>en.append('circle').attr('class','dot').attr('cx',d=>d.x).attr('cy',d=>d.y).attr('r',0))
+    .attr('fill',d=>d.data.t.plan?'#fff':CATS[d.data.t.cat].color)
+    .attr('stroke',d=>d.data.t.joint?'#B88A3B':CATS[d.data.t.cat].color)
+    .attr('stroke-width',d=>d.data.t.joint?3:d.data.t.plan?1.5:0)
+    .attr('stroke-dasharray',d=>d.data.t.plan&&!d.data.t.joint?'3 2':null)
+    .on('click',(e,d)=>show(d.data.t)).raise()
+    .transition(T).attr('cx',d=>d.x).attr('cy',d=>d.y).attr('r',d=>Math.max(1,d.r-(d.data.t.joint?1.5:0)));
+  svg.selectAll('g.lab').remove();
+  const lab = svg.append('g').attr('class','lab').attr('opacity',0);
+  root.children.forEach(d=>{ const y = d.y - d.r - 6 < 12 ? d.y + d.r + 14 : d.y - d.r - 6;
+    lab.append('text').attr('class','set-label').attr('x',d.x).attr('y',y).attr('text-anchor','middle').attr('fill',groupColor(d.data.k)).text(groupName(d.data.k));
+    lab.append('text').attr('class','set-num').attr('x',d.x).attr('y',y+13).attr('text-anchor','middle').text(fmt(d.value)); });
+  lab.transition().delay(650).duration(250).attr('opacity',1);
+}
+function show(t){
+  document.getElementById('detail').innerHTML =
+    `<div class="r"><span><i style="--c:${CATS[t.cat].color}"></i>12/${t.d} ${t.memo}${t.plan?'（予定）':''}</span><span class="num">${fmt(t.amt)}</span></div>
+     <div class="r"><span>${CATS[t.cat].name}・${METHODS[t.via].name}</span><span>${t.joint?'共同財布ラベルあり':''}</span></div>`;
+}
+document.getElementById('by').onclick = e=>{ const v=e.target.dataset.v; if(!v) return; by=v;
+  e.currentTarget.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===v)); draw(); };
+addEventListener('resize', draw); document.fonts.ready.then(draw); draw();
+</script>
+</body>
+</html>

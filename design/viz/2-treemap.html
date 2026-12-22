@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案2 ツリーマップ — SCRUM WALLET</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .tile{ cursor:pointer; }
+  .grp-label{ font-size:11.5px; font-weight:700; fill:var(--ink); pointer-events:none; }
+  .leaf-label{ font-size:10px; fill:#fff; pointer-events:none; }
+  .crumb{ display:flex; gap:6px; align-items:center; padding:10px 20px 0; font-size:12.5px; min-height:30px; }
+  .crumb button{ border:0; background:none; text-decoration:underline; cursor:pointer; font-size:12.5px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><a href="index.html">‹ 一覧へ</a><span>2026年12月17日</span></div>
+  <div class="title"><small>案 2・支出</small><h1>ツリーマップ</h1>
+    <p>12月の支出を面積で表します。大きな四角がまとまり、中の小さな四角が1件の支出です。四角を押すと、そのまとまりに入っていきます。</p></div>
+  <dl class="about">
+    <dt>参考にしたもの</dt><dd>資産配分の可視化でよく使われる、入れ子の面積図。円グラフより多くの項目を一画面に収められます。</dd>
+    <dt>向いていること</dt><dd>「何に一番使ったか」を一目で比べること。まとめ方の順番を入れ替えると、同じ支出を別の切り口で見られます。</dd>
+    <dt>弱いところ</dt><dd>日付の流れは見えません。面積同士の細かい比較は苦手です。</dd>
+  </dl>
+  <div class="controls">
+    <div class="seg" id="order"><button data-v="cat-via" aria-pressed="true">カテゴリ → 支払い手段</button><button data-v="via-cat" aria-pressed="false">支払い手段 → カテゴリ</button></div>
+  </div>
+  <div class="headline"><small>12月の支出（予定を含む）</small><div class="big num" id="big"></div></div>
+  <div class="crumb" id="crumb"></div>
+  <div class="stage"><svg id="tm"></svg></div>
+  <p class="hint">斜線の四角は予定（まだ使っていない支出）です。</p>
+  <div class="detail" id="detail"><div class="empty">四角を押すと明細を表示します。</div></div>
+</div>
+<p class="foot">試作です。金額・口座はすべて架空のものです。</p>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="data.js"></script>
+<script>
+const { SPEND, CATS, METHODS, viaColor, fmt, yen, sum } = W;
+let order = 'cat-via', focus = null;
+const keyName = (k,v) => k==='cat' ? CATS[v].name : METHODS[v].name;
+document.getElementById('big').textContent = yen(sum(SPEND,t=>t.amt));
+
+const svg = d3.select('#tm');
+svg.append('defs').html(`<pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff" fill-opacity=".0"/><line x1="0" y1="0" x2="0" y2="5" stroke="#fff" stroke-width="2" stroke-opacity=".55"/></pattern>`);
+
+function draw(){
+  const [k1,k2] = order.split('-');
+  const Wd = document.querySelector('.stage').clientWidth, Ht = 430;
+  svg.attr('viewBox',`0 0 ${Wd} ${Ht}`).style('height',Ht+'px');
+  let data = focus ? SPEND.filter(t=>t[k1]===focus) : SPEND;
+  const root = d3.hierarchy({ children: d3.groups(data, t=>t[k1]).map(([a,rows])=>({ key:a, level:k1,
+      children: d3.groups(rows, t=>t[k2]).map(([b,r2])=>({ key:b, level:k2, children:r2.map(t=>({ t })) })) })) })
+    .sum(d=>d.t ? d.t.amt : 0).sort((a,b)=>b.value-a.value);
+  d3.treemap().size([Wd,Ht]).paddingOuter(3).paddingTop(d=>d.depth===1?20:d.depth===2?14:0).paddingInner(2).round(true).tile(d3.treemapSquarify.ratio(1.2))(root);
+  const T = d3.transition().duration(matchMedia('(prefers-reduced-motion: reduce)').matches?0:650).ease(d3.easeCubicOut);
+
+  // 葉（1件の支出）。idで追いかけるので、並べ替えるとその場所へ動く
+  svg.selectAll('rect.tile').data(root.leaves(), d=>d.data.t.id).join(
+    en=>en.append('rect').attr('class','tile').attr('opacity',0).attr('x',d=>d.x0).attr('y',d=>d.y0).attr('width',d=>d.x1-d.x0).attr('height',d=>d.y1-d.y0),
+    up=>up, ex=>ex.transition(T).attr('opacity',0).remove())
+    .attr('fill',d=>CATS[d.data.t.cat].color).attr('rx',2)
+    .on('click',(e,d)=>show(d))
+    .transition(T).attr('opacity',1).attr('x',d=>d.x0).attr('y',d=>d.y0).attr('width',d=>Math.max(0,d.x1-d.x0)).attr('height',d=>Math.max(0,d.y1-d.y0));
+  svg.selectAll('rect.planmark').data(root.leaves().filter(d=>d.data.t.plan), d=>d.data.t.id).join('rect').attr('class','planmark')
+    .attr('fill','url(#hatch)').attr('pointer-events','none')
+    .transition(T).attr('x',d=>d.x0).attr('y',d=>d.y0).attr('width',d=>Math.max(0,d.x1-d.x0)).attr('height',d=>Math.max(0,d.y1-d.y0));
+
+  // まとまりの枠と名前
+  const groups = root.descendants().filter(d=>d.depth===1||d.depth===2);
+  svg.selectAll('rect.grp').data(groups, d=>d.ancestors().map(a=>a.data.key).join('/')).join('rect').attr('class','grp')
+    .attr('fill','none').attr('stroke',d=>d.depth===1?'#1F2A44':'rgba(31,42,68,.25)').attr('stroke-width',d=>d.depth===1?1.5:1).attr('rx',3).attr('pointer-events','none')
+    .transition(T).attr('x',d=>d.x0).attr('y',d=>d.y0).attr('width',d=>d.x1-d.x0).attr('height',d=>d.y1-d.y0);
+  svg.selectAll('g.lab').remove();
+  const lab = svg.append('g').attr('class','lab').attr('opacity',0);
+  groups.forEach(d=>{ const w=d.x1-d.x0; if(w<44) return;
+    const name = keyName(d.data.level, d.data.key);
+    const t = lab.append('text').attr('class','grp-label').attr('x',d.x0+5).attr('y',d.y0+(d.depth===1?14:11)).style('font-size', d.depth===1?'11.5px':'9.5px').style('font-weight',d.depth===1?700:500)
+      .text(w>110 ? `${name} ${fmt(d.value)}` : name);
+    if(d.data.level==='via' && d.depth===1) t.style('fill', viaColor(d.data.key));
+    if(d.depth===1) lab.append('rect').attr('x',d.x0).attr('y',d.y0).attr('width',w).attr('height',18).attr('fill','transparent').style('cursor','pointer')
+      .on('click',()=>{ focus = focus ? null : d.data.key; draw(); });
+  });
+  lab.transition().delay(400).duration(250).attr('opacity',1);
+  svg.select('defs').raise(); lab.raise();
+
+  const c = document.getElementById('crumb');
+  c.innerHTML = focus ? `<button id="back">すべて</button><span>›</span><b>${keyName(k1,focus)}</b>` : '<span class="sub" style="color:var(--sub)">まとまりの名前を押すと、その中に入ります</span>';
+  const b = document.getElementById('back'); if(b) b.onclick = ()=>{ focus=null; draw(); };
+}
+function show(d){
+  const t = d.data.t;
+  document.getElementById('detail').innerHTML =
+    `<div class="r"><span><i style="--c:${CATS[t.cat].color}"></i>12/${t.d} ${t.memo}${t.plan?'（予定）':''}</span><span class="num">${fmt(t.amt)}</span></div>
+     <div class="r"><span>${CATS[t.cat].name}・${METHODS[t.via].name}</span><span>${t.joint?'共同財布':''}</span></div>`;
+}
+document.getElementById('order').onclick = e=>{ const v=e.target.dataset.v; if(!v) return; order=v; focus=null;
+  e.currentTarget.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===v)); draw(); };
+addEventListener('resize', draw); document.fonts.ready.then(draw); draw();
+</script>
+</body>
+</html>

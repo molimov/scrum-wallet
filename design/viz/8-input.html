@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>記入の選び方 試作 — SCRUM WALLET</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .page{ max-width:980px; }
+  .opts{ display:grid; gap:16px; padding:14px 12px 0; }
+  @media (min-width:900px){ .opts{ grid-template-columns:repeat(3,1fr); } }
+  .phone{ background:var(--bg); border:1px solid var(--line); border-radius:22px; padding:12px 12px 14px; display:flex; flex-direction:column; gap:10px; }
+  .phone h3{ font-family:var(--display); font-size:15px; display:flex; gap:8px; align-items:baseline; }
+  .phone h3 b{ font-family:var(--mono); color:var(--sub); font-size:13px; }
+  .phone .note{ font-size:12px; color:var(--sub); }
+  .rec{ font-size:10.5px; border:1px solid var(--gold); color:var(--gold); border-radius:4px; padding:0 5px; margin-left:auto; }
+  .datechip{ align-self:flex-start; display:inline-flex; gap:4px; align-items:center; font-size:12.5px; color:var(--sub); border:0; background:var(--surface); border-radius:999px; padding:4px 10px; cursor:pointer; }
+  .amt{ display:flex; align-items:baseline; gap:6px; background:var(--surface); border-radius:16px; padding:10px 14px; border:2px solid var(--water); }
+  .amt span{ font-family:var(--mono); font-size:24px; color:var(--sub); }
+  .amt input{ border:0; background:none; font-family:var(--mono); font-size:44px; font-weight:500; width:100%; outline:none; }
+  .lbl{ font-size:11.5px; color:var(--sub); display:flex; justify-content:space-between; }
+  .grid4{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .tile{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 2px 6px; border:1px solid var(--line); border-radius:12px; background:var(--surface); cursor:pointer; font-size:11.5px; }
+  .tile .material-symbols-rounded{ font-size:22px; color:var(--c); }
+  .tile[aria-pressed="true"]{ background:var(--c); color:#fff; border-color:var(--c); }
+  .tile[aria-pressed="true"] .material-symbols-rounded{ color:#fff; }
+  .row{ display:flex; gap:6px; flex-wrap:wrap; }
+  .chip{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); background:var(--surface); border-radius:10px; padding:7px 11px; font-size:13px; cursor:pointer; min-height:38px; }
+  .chip i{ width:9px; height:9px; border-radius:2px; background:var(--c); }
+  .chip[aria-pressed="true"]{ background:#D3DDE6; border-color:#D3DDE6; font-weight:600; }
+  .chip small{ color:var(--sub); font-size:11px; }
+  .sub{ background:#E8ECE6; border-radius:12px; padding:6px; display:flex; gap:4px; }
+  .sub button{ flex:1; border:0; background:none; border-radius:9px; padding:8px 4px; font-size:12.5px; cursor:pointer; line-height:1.3; }
+  .sub button small{ display:block; font-size:10.5px; color:var(--sub); }
+  .sub button[aria-pressed="true"]{ background:var(--surface); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .auto{ display:flex; align-items:center; gap:10px; background:var(--surface); border-radius:12px; padding:10px 12px; font-size:14px; }
+  .auto i{ width:10px; height:10px; border-radius:2px; background:var(--c); }
+  .auto small{ display:block; font-size:11px; color:var(--sub); }
+  .auto button{ margin-left:auto; border:0; background:none; color:var(--ink); font-weight:600; cursor:pointer; font-size:13px; }
+  .save{ border:0; border-radius:999px; background:var(--ink); color:#fff; padding:12px; font-weight:600; cursor:pointer; margin-top:4px; }
+  .out{ font-size:12px; color:var(--sub); min-height:18px; }
+  .taps{ font-family:var(--mono); }
+  .q{ margin:22px 16px 0; background:var(--surface); border-radius:14px; padding:14px 16px; }
+  .q h2{ font-family:var(--display); font-size:17px; }
+  .q p{ font-size:13px; margin-top:6px; }
+  .q ul{ font-size:12.5px; color:var(--sub); padding-left:18px; margin-top:6px; }
+  .vs{ display:grid; gap:12px; margin-top:12px; }
+  @media (min-width:700px){ .vs{ grid-template-columns:1fr 1fr; } }
+  .v{ border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .v h4{ font-size:14px; display:flex; gap:8px; align-items:center; }
+  .mini-cal{ display:grid; grid-template-columns:repeat(7,1fr); gap:3px; margin-top:8px; }
+  .mini-cal span{ aspect-ratio:1/.9; border-radius:6px; font-family:var(--mono); font-size:9px; display:flex; flex-direction:column; justify-content:space-between; padding:2px 3px; background:#fff; border:1px solid var(--line); }
+  .mini-cal span b{ font-weight:400; text-align:right; }
+  .tm{ display:flex; gap:3px; height:54px; margin-top:8px; }
+  .tm div{ border-radius:3px; color:#fff; font-size:10px; padding:3px 4px; line-height:1.25; }
+  .bar{ display:flex; gap:2px; height:16px; margin-top:8px; }
+  .bar i{ border-radius:3px; display:block; }
+  .k{ font-size:11px; color:var(--sub); margin-top:4px; }
+  .hatch{ background-image:repeating-linear-gradient(135deg, rgba(255,255,255,.8) 0 2px, transparent 2px 6px) !important; }
+  .dots{ background-image:radial-gradient(rgba(255,255,255,.85) 1.3px, transparent 1.6px); background-size:6px 6px !important; }
+  .pend{ border:1.5px dashed #C23B22; background:transparent !important; }
+  .src{ font-size:12px; margin:8px 16px 0; color:var(--sub); }
+  .src a{ color:var(--ink); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><a href="index.html">← 試作の一覧</a><span>2026-12-19</span></div>
+  <div class="title"><small>RECORD — 試作</small><h1>記入の選び方：3つの案</h1>
+    <p>3つとも実際に押せます。日付は「今日」の小さな表示にし、金額は大きくして最初から入力できる状態にしてあります（3案共通）。</p></div>
+
+  <dl class="about">
+    <dt>調べたこと</dt>
+    <dd>選択肢が多いほど、選ぶまでの時間が延びます（ヒックの法則）。一度に見せる数を減らし、残りは次の段で出すのが基本です。階層は2段までが速いという研究があります。</dd>
+    <dt>家計簿アプリの例</dt>
+    <dd>よく使うものを頻度と直近順で並べる、前回の組み合わせを先に入れておき確認だけにする、という作りが多く見られます。ただし、どれが一番速いかを比べた公開データは見つかりませんでした。</dd>
+  </dl>
+
+  <div class="opts">
+    <section class="phone" id="A"></section>
+    <section class="phone" id="B"></section>
+    <section class="phone" id="C"></section>
+  </div>
+
+  <section class="q">
+    <h2>もう一つ確認：「予定」の見せ方</h2>
+    <p>前回は「予定は薄い色、斜線は取り分け専用」と決めていました。ただ、ご指摘のとおりカレンダーでは<b>薄い色＝少ない金額</b>なので、薄い色を予定にも使うと意味がぶつかります。そこで、色の濃さは金額だけに使い、予定は模様で示します。</p>
+    <p>報告書の国際規格（IBCS、ISO 24896）では「実績＝塗りつぶし、計画＝枠だけ、見込み＝斜線」と決まっています。予定の支出は「見込み」に当たります。</p>
+    <div class="vs">
+      <div class="v" id="nA"></div>
+      <div class="v" id="nB"></div>
+    </div>
+  </section>
+
+  <p class="src">出典：
+    <a href="https://www.nngroup.com/videos/hicks-law-long-menus/" target="_blank" rel="noopener">NN/g ヒックの法則と長いメニュー</a>・
+    <a href="https://www.cs.umd.edu/users/ben/papers/Zaphiris2002Expandable.pdf" target="_blank" rel="noopener">Zaphiris ほか（2段の階層が速い）</a>・
+    <a href="https://pocketclear.app/blog/smart-suggestions-recurring-transactions.html" target="_blank" rel="noopener">Pocketclear（前回の組み合わせを1回で入れる）</a>・
+    <a href="https://www.sap.com/design-system/sac-dashboard-design-best-practices/resources/ibcs" target="_blank" rel="noopener">SAP の IBCS 解説</a>・
+    <a href="https://www.ibcs.com/wp-content/uploads/2018/01/UN-3.2_More-scenarios_2018-01-23_rh.pdf" target="_blank" rel="noopener">IBCS UN 3.2（実績・計画・見込みの描き分け）</a>
+  </p>
+</div>
+
+<script>
+const CATS = [
+  ['food','食費','shopping_cart','#5B8DB8'],['eat','外食','restaurant','#E0A458'],['date','デート','favorite','#C76B8A'],['daily','日用品','soap','#8DA36B'],
+  ['trans','交通','train','#6C7A89'],['hobby','趣味','sports_esports','#9C7BC0'],['sub','通信','wifi','#4FA3A5'],['rent','住まい','home','#A67C52'],
+];
+// 金融機関 → 払い方（口座とカードは区別したまま）
+const INST = [
+  { k:'smbc', name:'三井住友', c:'#0B6E4F', ways:[['c-smbc','クレカ','三井住友カード'],['a-smbc','口座から','普通預金']] },
+  { k:'rakuten', name:'楽天', c:'#BF0000', ways:[['c-rakuten','クレカ','楽天カード'],['c-rdebit','デビット','楽天デビット'],['a-rakuten','口座から','普通預金']] },
+  { k:'yucho', name:'ゆうちょ', c:'#1A7F4B', ways:[['c-jpbank','クレカ','JP BANK カード'],['c-ydebit','デビット','ゆうちょデビット'],['a-yucho','口座から','通常貯金']] },
+  { k:'cash', name:'現金', c:'#6C7A89', ways:[['a-cash','現金','財布']] },
+  { k:'paypay', name:'PayPay', c:'#E5352B', ways:[['a-paypay','残高','PayPay']] },
+  { k:'suica', name:'Suica', c:'#3BAA35', ways:[['a-suica','残高','Suica']] },
+];
+const WAY = Object.fromEntries(INST.flatMap(i => i.ways.map(w => [w[0], { inst:i, label:w[2], kind:w[1] }])));
+const FREQ_CAT = ['food','eat','date','trans'];               // よく使う順（デモ）
+const FREQ_WAY = ['a-paypay','c-rakuten','a-suica'];
+const LAST_BY_CAT = { food:'a-paypay', eat:'c-rakuten', date:'c-smbc', daily:'c-rdebit', trans:'a-suica', hobby:'c-rakuten', sub:'c-rakuten', rent:'a-smbc' };
+
+const head = (id, t, note, rec) => `<h3><b>${id}</b>${t}${rec ? '<span class="rec">おすすめ</span>' : ''}</h3><p class="note">${note}</p>
+  <button class="datechip"><span class="material-symbols-rounded" style="font-size:16px">calendar_today</span>今日 12/19（土）</button>
+  <label class="amt"><span>¥</span><input inputmode="numeric" placeholder="0" aria-label="金額"></label>`;
+const catGrid = (s, list = CATS.map(c => c[0])) => `<div class="grid4">${list.map(k => { const c = CATS.find(x => x[0] === k);
+  return `<button class="tile" data-cat="${k}" style="--c:${c[3]}" aria-pressed="${s.cat === k}"><span class="material-symbols-rounded">${c[2]}</span>${c[1]}</button>`; }).join('')}</div>`;
+const twoStep = s => {
+  const inst = s.way ? WAY[s.way].inst.k : s.inst;
+  const I = INST.find(i => i.k === inst);
+  return `<div class="row">${INST.map(i => `<button class="chip" data-inst="${i.k}" style="--c:${i.c}" aria-pressed="${inst === i.k}"><i></i>${i.name}</button>`).join('')}</div>
+    ${I && I.ways.length > 1 ? `<div class="sub">${I.ways.map(w => `<button data-way="${w[0]}" aria-pressed="${s.way === w[0]}">${w[1]}<small>${w[2]}</small></button>`).join('')}</div>` : ''}`;
+};
+const foot = s => `<button class="save">記入する</button><div class="out">${s.cat && s.way ? `${CATS.find(c => c[0] === s.cat)[1]} ／ ${WAY[s.way].label}　` : ''}<span class="taps">選ぶのに ${s.taps} タップ</span></div>`;
+
+const state = { A:{ taps:0 }, B:{ taps:0 }, C:{ taps:0 } };
+const amounts = {};
+function render(id) {
+  const s = state[id], el = document.getElementById(id);
+  if (id === 'A') el.innerHTML = head('A', '金融機関 → 種類の2段', 'まず金融機関（6つ）を選び、カードが複数あるときだけ「クレカ／デビット／口座から」を選びます。現金・PayPay・Suica は1回で決まります。') +
+    `<div class="lbl">カテゴリ</div>${catGrid(s)}<div class="lbl">払い方</div>${twoStep(s)}` + foot(s);
+  if (id === 'B') el.innerHTML = head('B', 'よく使うもの＋ほか', 'よく使う順に4つ（払い方は3つ）だけ出し、残りは「ほか」から選びます。いつも同じ使い方なら最速です。') +
+    `<div class="lbl">カテゴリ</div>${s.moreCat ? catGrid(s) : catGrid(s, FREQ_CAT)}
+     ${s.moreCat ? '' : '<button class="chip" data-more="cat" style="align-self:flex-start">ほかのカテゴリ</button>'}
+     <div class="lbl">払い方</div>
+     ${s.moreWay ? twoStep(s) : `<div class="row">${FREQ_WAY.map(w => `<button class="chip" data-way="${w}" style="--c:${WAY[w].inst.c}" aria-pressed="${s.way === w}"><i></i>${WAY[w].label}</button>`).join('')}<button class="chip" data-more="way">ほか</button></div>`}` + foot(s);
+  if (id === 'C') {
+    const w = s.way && WAY[s.way];
+    el.innerHTML = head('C', 'カテゴリで払い方を自動', 'カテゴリを選ぶと、そのカテゴリで前回使った払い方が自動で入ります。違うときだけ「変える」で A の2段から選びます。', true) +
+      `<div class="lbl">カテゴリ</div>${catGrid(s)}<div class="lbl">払い方</div>
+       ${s.change || !w ? (s.cat || s.change ? twoStep(s) : '<p class="note">カテゴリを選ぶと入ります。</p>')
+         : `<div class="auto" style="--c:${w.inst.c}"><i></i><div>${w.label}<small>${w.inst.name}・${w.kind}・前回の${CATS.find(c => c[0] === s.cat)[1]}と同じ</small></div><button data-change>変える</button></div>`}` + foot(s);
+  }
+  const inp = el.querySelector('.amt input');
+  inp.value = amounts[id] || '';
+  inp.oninput = () => { const n = +inp.value.replace(/[^\d]/g, ''); amounts[id] = n ? n.toLocaleString('ja-JP') : ''; inp.value = amounts[id]; };
+}
+document.addEventListener('click', e => {
+  const ph = e.target.closest('.phone'); if (!ph) return; const s = state[ph.id];
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.classList.contains('save')) { Object.assign(s, { cat:null, way:null, inst:null, taps:0, moreCat:false, moreWay:false, change:false }); amounts[ph.id] = ''; return render(ph.id); }
+  if (b.dataset.cat) { s.cat = b.dataset.cat; s.taps++; if (ph.id === 'C' && !s.change) s.way = LAST_BY_CAT[s.cat]; }
+  if (b.dataset.inst) { s.taps++; const I = INST.find(i => i.k === b.dataset.inst); s.inst = I.k; s.way = I.ways.length === 1 ? I.ways[0][0] : (s.way && WAY[s.way].inst === I ? s.way : null); }
+  if (b.dataset.way) { s.way = b.dataset.way; s.taps++; }
+  if (b.dataset.more) { s.taps++; s[b.dataset.more === 'cat' ? 'moreCat' : 'moreWay'] = true; }
+  if (b.hasAttribute('data-change')) { s.taps++; s.change = true; s.inst = WAY[s.way].inst.k; }
+  render(ph.id);
+});
+['A','B','C'].forEach(render);
+
+// 予定の見せ方
+const cal = mode => {
+  const days = [[0,0],[1200,0],[5800,0],[0,0],[3300,1],[16000,0],[8000,1]];
+  const col = v => v ? `color-mix(in srgb, #1F2A44 ${Math.round(15 + v / 16000 * 80)}%, #fff)` : '#fff';
+  return `<div class="mini-cal">${days.map(([v,p],i) => `<span class="${p ? mode : ''}" style="background-color:${p ? '#8C95A6' : col(v)};color:${(p || v > 7000) ? '#fff' : 'var(--ink)'}">${i + 14}<b>${v ? v.toLocaleString() : ''}</b></span>`).join('')}</div>`;
+};
+const tm = mode => `<div class="tm"><div style="flex:5;background:#5B8DB8">食費<br>12,400</div><div style="flex:3;background:#E0A458">外食<br>7,900</div><div class="${mode}" style="flex:2;background:#C76B8A">デート<br>予定 5,000</div></div>`;
+const bar = (pm, pot) => `<div class="bar"><i style="flex:6;background:#BF0000"></i><i class="${pot}" style="flex:2;background-color:#BF0000"></i><i class="pend" style="flex:1.5"></i><i class="${pm}" style="flex:1;background-color:#d98a8a"></i></div>
+  <p class="k">口座の帯：自由に使える／取り分け（${pot === 'hatch' ? '斜線' : '点'}）／引き落とし待ち（点線の枠）／予定の固定費（${pm === 'hatch' ? '斜線' : '点'}）</p>`;
+document.getElementById('nA').innerHTML = `<h4>A　予定＝斜線、取り分け＝点 <span class="rec">おすすめ</span></h4>${cal('hatch')}${tm('hatch')}${bar('hatch','dots')}
+  <p class="k">規格どおりで、「まだ起きていないお金」はすべて斜線にそろいます。取り分けは前回決めた斜線から点に変わります。</p>`;
+document.getElementById('nB').innerHTML = `<h4>B　予定＝点、取り分け＝斜線のまま</h4>${cal('dots')}${tm('dots')}${bar('dots','hatch')}
+  <p class="k">前回の決定を崩しません。点は斜線より目立たないので、予定が少し見分けにくくなります。</p>`;
+</script>
+</body>
+</html>

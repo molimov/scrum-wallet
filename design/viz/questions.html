@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>決めたいこと（12/19） — SCRUM WALLET</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .page{ max-width:760px; }
+  .q{ margin:22px 16px 0; background:var(--surface); border-radius:16px; padding:16px 16px 18px; }
+  .q > small{ font-family:var(--mono); font-size:11px; color:var(--sub); letter-spacing:.1em; }
+  .q h2{ font-family:var(--display); font-size:17px; margin-top:2px; }
+  .q > p{ font-size:13px; color:var(--sub); margin-top:4px; }
+  .ref{ margin-top:10px; font-size:12px; background:var(--bg); border-radius:10px; padding:8px 12px; }
+  .ref b{ font-size:11px; color:var(--sub); letter-spacing:.08em; display:block; }
+  .ref a{ color:var(--ink); }
+  .opts{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:12px; }
+  .opt{ border:1px solid var(--line); border-radius:12px; padding:10px; position:relative; display:flex; flex-direction:column; gap:8px; }
+  .opt.rec{ border:2px solid var(--ink); }
+  .opt h3{ font-size:13.5px; }
+  .opt h3 span{ font-family:var(--mono); color:var(--sub); margin-right:4px; }
+  .opt p{ font-size:12px; color:var(--sub); }
+  .badge{ position:absolute; top:-9px; right:10px; background:var(--ink); color:#fff; font-size:10.5px; border-radius:999px; padding:1px 8px; }
+  /* ミニ画面 */
+  .mock{ background:var(--bg); border-radius:10px; padding:8px; font-size:10.5px; min-height:120px; display:flex; flex-direction:column; gap:5px; }
+  .mock .lbl{ color:var(--sub); font-size:9.5px; }
+  .mock .bignum{ font-family:var(--mono); font-size:16px; font-weight:500; }
+  .mock .bar{ display:flex; height:16px; border-radius:4px; overflow:hidden; }
+  .mock .tabs{ margin-top:auto; display:flex; justify-content:space-around; border-top:1px solid var(--line); padding-top:5px; }
+  .mock .tabs i{ font-style:normal; font-size:9px; color:var(--sub); text-align:center; }
+  .mock .tabs i.on{ color:var(--ink); font-weight:700; }
+  .mock .tabs .material-symbols-rounded{ font-size:15px; display:block; margin:0 auto; }
+  .hatch{ background-image:repeating-linear-gradient(135deg, rgba(255,255,255,.75) 0 2px, transparent 2px 5px); }
+  .line{ height:46px; }
+  .row2{ display:flex; justify-content:space-between; }
+  .chipx{ display:inline-block; border:1px solid var(--line); background:#fff; border-radius:999px; padding:1px 7px; margin:1px; font-size:9.5px; }
+  .chipx.on{ background:var(--ink); color:#fff; border-color:var(--ink); }
+  .legend{ display:flex; flex-wrap:wrap; gap:4px 10px; font-size:9.5px; color:var(--sub); }
+  .legend i{ display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:3px; vertical-align:-1px; }
+  .wf{ display:grid; grid-template-columns:repeat(10,1fr); gap:2px; }
+  .wf i{ aspect-ratio:1; border-radius:2px; background:#E1E6E6; }
+  .wf i.me{ background:var(--me); } .wf i.her{ background:var(--her); }
+  .note{ font-size:12px; color:var(--sub); margin:10px 4px 0; }
+  .intro{ margin:12px 16px 0; font-size:13px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><a href="index.html">‹ 一覧へ</a><span>2026年12月19日</span></div>
+  <div class="title"><small>決めたいこと</small><h1>6つの質問と参考</h1>
+    <p>どの質問も、選択肢を小さな画面で描きました。枠が太く「おすすめ」と付いているのが私の推しです。番号で答えてもらえれば十分です（例: Q1-A）。</p></div>
+
+  <!-- Q1 -->
+  <section class="q">
+    <small>Q1・画面の骨格</small>
+    <h2>「いまあるお金」と「真のお金」は、どのタブに置きますか</h2>
+    <p>下部タブは「記入・支出・これから・共同財布」の4つに決まりました。ただ、口座ごとの残高や真のお金を見る場所が、まだどこにもありません。</p>
+    <div class="ref"><b>調べたこと</b>Material 3 の下部タブは、同じ重さの行き先を3〜5個並べるものとされています。5つにすることもできますが、今の4つの重さに並ぶものが必要です。<a href="https://developer.android.com/design/ui/mobile/guides/layout-and-content/layout-and-nav-patterns">Android: Layouts and navigation patterns</a></div>
+    <div class="opts">
+      <div class="opt rec"><span class="badge">おすすめ</span>
+        <div class="mock">
+          <span class="lbl">いま　真のお金</span><span class="bignum">¥179,600</span>
+          <div class="bar"><i style="flex:179.6;background:var(--ink)"></i><i style="flex:55;background-color:var(--unassigned,#4A5670)" class="hatch"></i><i style="flex:92.4;background:#E5C3BC"></i></div>
+          <svg class="line" viewBox="0 0 200 46" preserveAspectRatio="none"><path d="M0 20 H30 V22 H50 V4 H70 V10 H90 V34 H140 V8 H170 V24 H200" fill="none" stroke="#1F2A44" stroke-width="1.5"/><line x1="30" y1="0" x2="30" y2="46" stroke="#C23B22" stroke-dasharray="2 2"/></svg>
+          <div class="tabs"><i><span class="material-symbols-rounded">edit_note</span>記入</i><i><span class="material-symbols-rounded">space_dashboard</span>支出</i><i class="on"><span class="material-symbols-rounded">timeline</span>これから</i><i><span class="material-symbols-rounded">favorite</span>共同</i></div>
+        </div>
+        <h3><span>A</span>「これから」の起点に置く</h3>
+        <p>グラフの左端が「いま」です。そこに残高と真のお金を大きく出し、その右へ予測の線が続きます。案6の滝グラフは、真のお金の数字を押したときに開きます。</p>
+      </div>
+      <div class="opt">
+        <div class="mock">
+          <span class="lbl">いま　真のお金 ¥179,600</span>
+          <div class="bar"><i style="flex:179.6;background:var(--ink)"></i><i style="flex:55;background-color:#4A5670" class="hatch"></i><i style="flex:92.4;background:#E5C3BC"></i></div>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:2px;height:44px"><i style="background:#C76B8A"></i><i style="background:#5B8DB8"></i></div>
+          <div class="tabs"><i><span class="material-symbols-rounded">edit_note</span>記入</i><i class="on"><span class="material-symbols-rounded">space_dashboard</span>支出</i><i><span class="material-symbols-rounded">timeline</span>これから</i><i><span class="material-symbols-rounded">favorite</span>共同</i></div>
+        </div>
+        <h3><span>B</span>「支出」の上に帯で置く</h3>
+        <p>開いてすぐ目に入ります。ただし、支出の画面が縦に長くなります。</p>
+      </div>
+      <div class="opt">
+        <div class="mock">
+          <span class="lbl">ホーム</span><span class="bignum">¥179,600</span>
+          <div class="bar"><i style="flex:212;background:#0B6E4F"></i><i style="flex:86;background:#BF0000"></i><i style="flex:29;background:#8A93A0"></i></div>
+          <div class="tabs"><i class="on"><span class="material-symbols-rounded">home</span>ホーム</i><i><span class="material-symbols-rounded">edit_note</span>記入</i><i><span class="material-symbols-rounded">space_dashboard</span>支出</i><i><span class="material-symbols-rounded">timeline</span>先</i><i><span class="material-symbols-rounded">favorite</span>共同</i></div>
+        </div>
+        <h3><span>C</span>5つ目のタブ「ホーム」を足す</h3>
+        <p>いちばん分かりやすい形です。代わりにタブが上限の5つになり、一つずつの幅も狭くなります。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Q2 -->
+  <section class="q">
+    <small>Q2・見た目</small>
+    <h2>クレカの引き落とし待ちは、どう描きますか</h2>
+    <p>取り分け（共同財布に入れた、まだ使っていないお金）は斜線、予定の支出は薄い色に決まりました。クレカの引き落とし待ちは「もう使ったけれど、まだ口座から出ていないお金」です。これをどちらとも違う形にします。下の図は、どれも三井住友の残高 212,000円 の帯です。</p>
+    <div class="ref"><b>調べたこと</b>YNAB では、カードで使った分は使った瞬間に支払い用の封筒へ移ります。そして「引き落としまで口座に残っているだけで、もう自分のお金ではない」と扱います。<a href="https://support.ynab.com/en_us/handling-credit-cards-overview-ry7cNub1s.md">YNAB: Handling Credit Cards</a></div>
+    <div class="legend" style="margin-top:10px"><span><i style="background:#0B6E4F"></i>自由に使えるお金</span><span><i style="background-color:#0B6E4F" class="hatch"></i>取り分け（斜線）</span></div>
+    <div class="opts">
+      <div class="opt rec"><span class="badge">おすすめ</span>
+        <div class="mock" style="min-height:0">
+          <div class="bar" style="height:22px;gap:2px"><i style="flex:118;background:#0B6E4F"></i><i style="flex:40;background-color:#0B6E4F" class="hatch"></i><i style="flex:21.9;border:1.5px dashed #0B6E4F;border-radius:3px"></i><i style="flex:9.8;border:1.5px dashed #0B6E4F;border-radius:3px"></i></div>
+          <div class="row2"><span class="lbl">自由 118,300</span><span class="lbl">点線＝出ていく 31,700</span></div>
+        </div>
+        <h3><span>A</span>点線の枠だけ（中は空）</h3>
+        <p>中身はもうなく、口座から抜けるまで形だけが残っている、という見せ方です。斜線の「中身はある」とはっきり区別できます。</p>
+      </div>
+      <div class="opt">
+        <div class="mock" style="min-height:0">
+          <div class="bar" style="height:22px;gap:2px"><i style="flex:118;background:#0B6E4F"></i><i style="flex:40;background-color:#0B6E4F" class="hatch"></i><i style="flex:31.7;background:#C23B22;opacity:.85"></i></div>
+          <div class="row2"><span class="lbl">自由 118,300</span><span class="lbl" style="color:#C23B22">朱＝出ていく 31,700</span></div>
+        </div>
+        <h3><span>B</span>朱色で塗る</h3>
+        <p>目立ちます。ただ、楽天銀行など赤系の口座の上では見分けにくくなります。</p>
+      </div>
+      <div class="opt">
+        <div class="mock" style="min-height:0">
+          <div style="display:flex;gap:8px;align-items:center"><div class="bar" style="height:22px;gap:2px;flex:158"><i style="flex:118;background:#0B6E4F"></i><i style="flex:40;background-color:#0B6E4F" class="hatch"></i></div><span style="font-size:13px;color:var(--sub)">→</span><div class="bar" style="height:22px;flex:31.7;background:#0B6E4F;opacity:.35"></div></div>
+          <div class="row2"><span class="lbl">自由 118,300</span><span class="lbl">外に出した分 31,700</span></div>
+        </div>
+        <h3><span>C</span>帯の外に押し出す</h3>
+        <p>出口の矢印の先に置きます。路線図の「駅で降りる」に近い見せ方です。横幅を少し多く使います。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Q3 -->
+  <section class="q">
+    <small>Q3・共同財布</small>
+    <h2>普段のデートで実際に使った支出は、相手に見せますか</h2>
+    <p>普段のデート用の取り分け（予算）は、自分だけが見られることに決まりました。では、共同のラベルを付けて実際に払った支出はどうしますか。以前は「共同の支出は相手にも見える」と決めていましたが、今回の方針に合わせて改めて確認させてください。下の図は、どれも「相手から見た画面」です。</p>
+    <div class="ref"><b>調べたこと</b>Honeydue は口座ごとに「残高と明細を見せる／残高だけ見せる／見せない」の3段階を選べます。口喧嘩になりやすい二人には「残高だけ」から始めることを勧めています。OsidOri は、取引ごとにも口座ごとにも共有でき、分担を金額や割合で見られます。<a href="https://support.honeydue.com/en/articles/3179542-will-my-partner-see-my-bank-account-balances-and-transactions">Honeydue: Will my partner see…</a>・<a href="https://apps.apple.com/jp/app/osidori-%E5%AE%B6%E8%A8%88%E7%B0%BF%E5%85%B1%E6%9C%89%E3%82%A2%E3%83%97%E3%83%AA-%E5%AE%B6%E6%97%8F%E3%81%A7%E5%8F%8E%E6%94%AF%E3%82%84%E3%81%8A%E9%87%91%E3%81%AE%E8%B3%87%E7%94%A3%E7%AE%A1%E7%90%86/id1473751623">OsidOri（App Store）</a></div>
+    <div class="opts">
+      <div class="opt rec"><span class="badge">おすすめ</span>
+        <div class="mock">
+          <span class="lbl">12月のデート　相手が見る画面</span>
+          <div class="bar" style="height:12px"><i style="flex:64;background:var(--me)"></i><i style="flex:36;background:var(--her)"></i></div>
+          <div class="row2"><span>あなた 23,440（64%）</span><span>私 13,300</span></div>
+          <div class="row2" style="border-top:1px dashed var(--line);padding-top:3px"><span>12/13 水族館</span><span class="num">12,600</span></div>
+          <div class="row2"><span>12/6 映画と夕食</span><span class="num">8,400</span></div>
+          <span class="lbl">予算（取り分け）は表示されません</span>
+        </div>
+        <h3><span>A</span>明細まで見せる</h3>
+        <p>以前の決定のままです。二人で同じ出来事を見返せて、負担の割合も出せます。見せないのは予算だけです。</p>
+      </div>
+      <div class="opt">
+        <div class="mock">
+          <span class="lbl">12月のデート　相手が見る画面</span>
+          <div class="bar" style="height:12px"><i style="flex:64;background:var(--me)"></i><i style="flex:36;background:var(--her)"></i></div>
+          <div class="row2"><span>あなた 23,440（64%）</span><span>私 13,300</span></div>
+          <span class="lbl">明細は表示されません</span>
+        </div>
+        <h3><span>B</span>合計と割合だけ</h3>
+        <p>Honeydue の「残高だけ」にあたります。何に使ったかは見えず、どちらがどれだけ出したかだけが分かります。</p>
+      </div>
+      <div class="opt">
+        <div class="mock">
+          <span class="lbl">共同財布　相手が見る画面</span>
+          <span>旅行の積み立てだけ</span>
+          <div class="wf" style="width:70%"></div>
+          <span class="lbl">普段のデートは何も表示されません</span>
+        </div>
+        <h3><span>C</span>何も見せない</h3>
+        <p>普段のデートは完全に個人の家計簿の中だけで扱います。共同財布のページには旅行などの積み立てだけが出ます。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Q4 -->
+  <section class="q">
+    <small>Q4・共同財布</small>
+    <h2>旅行などの積み立ては、どう貯めていきますか</h2>
+    <p>まとまったお金は、お互いの積み立て額を見せ合ってよいことに決まりました。決めたいのは、毎月どのように取り分けを増やしていくかです。</p>
+    <div class="ref"><b>調べたこと</b>Monarch の「Save Up Goals」は、目標額・期日・毎月の額を入れると「順調／遅れ気味」を表示します。期日がないと状態を判定できません。積み立て（sinking fund）の基本は「目標額 ÷ 残りの月数」です。<a href="https://help.monarch.com/hc/en-us/articles/44373182867476-Using-Save-Up-Goals">Monarch: Using Save Up Goals</a>・<a href="https://www.ynab.com/what-is-a-sinking-fund/">YNAB: What is a sinking fund</a></div>
+    <div class="opts">
+      <div class="opt rec"><span class="badge">おすすめ</span>
+        <div class="mock">
+          <span class="lbl">3月の旅行　目標 50,000・期日 3/20</span>
+          <div class="wf" id="wf1"></div>
+          <div class="row2"><span>あと 15,000・3か月</span><span>順調</span></div>
+          <div style="background:#fff;border-radius:6px;padding:4px 6px;border:1px solid var(--line)">12/25 給料日: 旅行に 5,000円 取り分けますか？ <span class="chipx on">取り分ける</span><span class="chipx">今月はやめる</span></div>
+        </div>
+        <h3><span>A</span>目標と期日から毎月の額を出し、給料日に確認する</h3>
+        <p>「残り ÷ 月数」で毎月の額を出します。給料日に収入を記入するとき、その流れで一度だけ聞きます。勝手には取り分けません。</p>
+      </div>
+      <div class="opt">
+        <div class="mock">
+          <span class="lbl">3月の旅行　目標 50,000</span>
+          <div class="wf" id="wf2"></div>
+          <div class="row2"><span>あと 15,000</span><span class="chipx">＋ 取り分ける</span></div>
+        </div>
+        <h3><span>B</span>入れたいときに手で入れる</h3>
+        <p>簡単ですが、期日に間に合うかどうかは表示できません。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Q5 -->
+  <section class="q">
+    <small>Q5・共同財布</small>
+    <h2>普段のデート用のお金が月末に余ったら、どうしますか</h2>
+    <p>たとえば、月30,000円を取り分けて22,000円しか使わなかった場合の、残り8,000円の行き先です。</p>
+    <div class="ref"><b>調べたこと</b>YNAB では、使い切らなかったプラスの残りは、月が変わるとそのまま翌月に持ち越されます（使いすぎのマイナスは持ち越されず、0に戻ります）。<a href="https://www.ynab.com/blog/master-your-monthly-rollovers">YNAB: Master your monthly rollovers</a>・<a href="https://support.ynab.com/en_us/when-the-month-rolls-over-a-guide-rkyyd6qC9.md">When the Month Rolls Over</a></div>
+    <div class="opts">
+      <div class="opt rec"><span class="badge">おすすめ</span>
+        <div class="mock" style="min-height:0">
+          <div class="bar" style="height:16px;gap:2px"><i style="flex:30;background-color:#C76B8A" class="hatch"></i><i style="flex:8;background-color:#C76B8A;opacity:.5" class="hatch"></i></div>
+          <span>1月の予算 30,000 ＋ 繰り越し 8,000</span>
+        </div>
+        <h3><span>A</span>翌月へ繰り越す</h3>
+        <p>余りは自動で翌月に乗ります。たまりすぎたら「旅行へ移しますか？」と一度だけ提案します。</p>
+      </div>
+      <div class="opt">
+        <div class="mock" style="min-height:0">
+          <div class="bar" style="height:16px;gap:2px"><i style="flex:30;background-color:#C76B8A" class="hatch"></i><span style="font-size:10px;padding-left:4px">8,000 → 三井住友に戻る</span></div>
+          <span>1月はまた 30,000 から</span>
+        </div>
+        <h3><span>B</span>元の口座に戻す</h3>
+        <p>毎月まっさらから始められます。戻った分は真のお金に加わります。</p>
+      </div>
+      <div class="opt">
+        <div class="mock" style="min-height:0">
+          <div class="bar" style="height:16px;gap:2px"><i style="flex:30;background-color:#C76B8A" class="hatch"></i><span style="font-size:10px;padding-left:4px">8,000 → 旅行へ</span></div>
+          <span>旅行の積み立てが増える</span>
+        </div>
+        <h3><span>C</span>旅行の積み立てへ移す</h3>
+        <p>余りが二人の楽しみに回ります。ただし、旅行は相手からも見えるので、移した分も相手に見えるようになります。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Q6 -->
+  <section class="q">
+    <small>Q6・記入タブ</small>
+    <h2>「記入」タブで書けるのは、支出だけですか</h2>
+    <p>収入は給料日の通知から書けることに決まっています。PayPay のチャージや ATM での引き出しのような「移動」を、どこで書くかが決まっていません。</p>
+    <div class="ref"><b>調べたこと</b>マネーフォワード ME では、入力した履歴を開いて左上の「支出」を押すと「振替」に変えられます。振替は収入でも支出でもないので、家計簿の集計から外れます。Material 3 の分割ボタン（segmented button）は、2〜5個の選択肢から一つを選ぶ場面に向くとされています。<a href="https://support.me.moneyforward.com/hc/ja/articles/900003465946">マネーフォワード ME: 振替機能について</a>・<a href="https://developer.android.com/develop/ui/compose/components/segmented-button">Android: Segmented button</a></div>
+    <div class="opts">
+      <div class="opt rec"><span class="badge">おすすめ</span>
+        <div class="mock">
+          <div><span class="chipx on">支出</span><span class="chipx">収入</span><span class="chipx">移動</span></div>
+          <span class="bignum">¥ 1,240</span>
+          <div><span class="chipx on">外食</span><span class="chipx">食費</span><span class="chipx">デート</span><span class="chipx">…</span></div>
+          <div><span class="chipx on">楽天カード</span><span class="chipx">PayPay</span><span class="chipx">現金</span></div>
+          <div><span class="chipx">♡ 共同財布</span><span class="chipx">予定として記入</span></div>
+        </div>
+        <h3><span>A</span>支出・収入・移動を切り替える</h3>
+        <p>書く場所が一つにまとまります。チャージや ATM は「移動」で、手数料もそこで入力できます。</p>
+      </div>
+      <div class="opt">
+        <div class="mock">
+          <span class="bignum">¥ 1,240</span>
+          <div><span class="chipx on">外食</span><span class="chipx">食費</span><span class="chipx">デート</span></div>
+          <div><span class="chipx on">楽天カード</span><span class="chipx">PayPay</span></div>
+          <span class="lbl">収入・移動は各口座の画面から</span>
+        </div>
+        <h3><span>B</span>支出だけにする</h3>
+        <p>記入タブはいちばん速くなります。そのかわり、チャージなどは口座の画面まで行って書くことになります。</p>
+      </div>
+    </div>
+  </section>
+
+  <p class="note">試作です。金額・口座はすべて架空のものです。</p>
+</div>
+<script>
+// 積み立てのマス目（1マス1,000円・50マス）：私20 相手15
+const fill = (id, me, her) => { document.getElementById(id).innerHTML = Array.from({length:50},(_,i)=>`<i class="${i<me?'me':i<me+her?'her':''}"></i>`).join(''); };
+fill('wf1',20,15); fill('wf2',20,15);
+document.querySelectorAll('.wf:not([id])').forEach(el=>el.innerHTML = Array.from({length:50},(_,i)=>`<i class="${i<20?'me':i<35?'her':''}"></i>`).join(''));
+</script>
+</body>
+</html>

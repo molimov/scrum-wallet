@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>通知・貯金箱・旅行の絵 試作 — SCRUM WALLET</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .page{ max-width:980px; }
+  section{ padding:18px 16px 0; }
+  section > h2{ font-family:var(--display); font-size:18px; margin:6px 4px 4px; }
+  section > p.lead{ font-size:13px; color:var(--sub); margin:0 4px 10px; }
+  .card{ background:var(--surface); border-radius:16px; padding:14px; }
+  .grid{ display:grid; gap:12px; }
+  @media (min-width:860px){ .grid.two{ grid-template-columns:1.25fr 1fr; } .grid.three{ grid-template-columns:repeat(3,1fr); } }
+  .q{ border-left:3px solid var(--gold); background:#FBF6EC; border-radius:0 10px 10px 0; padding:8px 12px; font-size:13px; margin-top:10px; }
+  .q b{ font-family:var(--display); }
+  .rec{ font-size:10.5px; border:1px solid var(--gold); color:var(--gold); border-radius:4px; padding:0 5px; margin-left:6px; vertical-align:2px; font-weight:400; }
+  table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td{ text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th{ font-size:11px; color:var(--sub); font-weight:500; }
+  td .when{ font-family:var(--mono); font-size:11.5px; white-space:nowrap; }
+  tr.off td{ color:#A9B0BC; }
+  tr.off td .when{ text-decoration:line-through; }
+  .dot3{ display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--c); margin-right:5px; }
+  /* ロック画面 */
+  .lock{ background:linear-gradient(160deg,#2B3A5C,#14203A); border-radius:26px; padding:22px 12px 18px; color:#fff; min-height:330px; }
+  .lock .clock{ text-align:center; font-size:44px; font-weight:300; letter-spacing:.02em; }
+  .lock .day{ text-align:center; font-size:12px; opacity:.8; margin-bottom:12px; }
+  .ntf{ background:rgba(255,255,255,.86); color:#111; border-radius:16px; padding:9px 11px; margin-top:8px; font-size:12.5px; display:grid; grid-template-columns:28px 1fr auto; gap:8px; align-items:start; backdrop-filter:blur(8px); }
+  .ntf svg{ width:26px; height:26px; border-radius:6px; }
+  .ntf b{ font-size:12.5px; } .ntf small{ color:#666; font-size:11px; }
+  /* 貯金箱 */
+  .bank{ border:2px solid transparent; cursor:pointer; text-align:center; }
+  .bank[aria-pressed="true"]{ border-color:var(--ink); }
+  .bank svg{ width:100%; max-width:190px; height:150px; }
+  .bank h3{ font-family:var(--display); font-size:15px; }
+  .bank p{ font-size:12px; color:var(--sub); text-align:left; margin-top:4px; }
+  .play{ display:grid; gap:12px; }
+  @media (min-width:860px){ .play{ grid-template-columns:380px 1fr; } }
+  canvas{ width:100%; max-width:380px; aspect-ratio:380/440; background:linear-gradient(#F7F8F5,#E9EDE6); border-radius:16px; touch-action:none; display:block; }
+  .stat{ display:flex; gap:18px; font-size:12.5px; color:var(--sub); margin:8px 2px; }
+  .stat b{ font-family:var(--mono); color:var(--ink); font-size:15px; }
+  .rules{ font-size:12.5px; }
+  .rules dt{ font-weight:700; margin-top:8px; font-family:var(--display); }
+  .rules dd{ color:var(--sub); }
+  /* 旅行の絵 */
+  .trip{ position:relative; border-radius:14px; overflow:hidden; aspect-ratio:4/3; }
+  .trip svg{ width:100%; height:100%; display:block; }
+  .trip .cover{ position:absolute; inset:0; display:grid; grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(4,1fr); }
+  .trip .cover i{ background:#E3E7E1; border:1px solid #F2F4F1; transition:opacity .5s var(--ease), transform .5s var(--ease); }
+  .trip .cover i.on{ opacity:0; transform:scale(.6); }
+  .trip.fog svg{ transition:filter .5s; }
+  .trip.paint svg{ transition:filter .5s; }
+  .tripcap{ display:flex; justify-content:space-between; font-size:12px; margin-top:6px; color:var(--sub); }
+  .tripcap b{ font-family:var(--mono); color:var(--ink); }
+  input[type=range]{ width:100%; accent-color:var(--ink); }
+  .src{ font-size:11.5px; color:var(--sub); padding:18px 20px 0; }
+  .src a{ color:var(--sub); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><a href="index.html">← 試作の一覧</a><span>12/19</span></div>
+  <div class="title"><small>検討中</small><h1>通知・貯金箱・旅行の絵</h1><p>決めることが3つあります。それぞれ触って比べられます。</p></div>
+
+  <!-- ===================== 1. 通知 ===================== -->
+  <section>
+    <h2>1. 通知の種類と時期</h2>
+    <p class="lead">ホーム画面に追加（PWA）すると、iPhone でも Android でも通知を受け取れます。通知の量を3段階で比べてください。</p>
+    <div class="controls" style="padding:0 0 10px"><div class="seg" data-seg="ntf"><button data-v="few">少なめ</button><button data-v="mid" aria-pressed="true">ふつう</button><button data-v="many">多め</button></div>
+      <div class="seg" data-seg="lockamt"><button data-v="show">ロック画面に金額を出す</button><button data-v="hide" aria-pressed="true">出さない</button></div></div>
+    <div class="grid two">
+      <div class="card"><table>
+        <thead><tr><th>通知</th><th>いつ</th><th>中身（例）</th></tr></thead>
+        <tbody id="ntfRows"></tbody></table>
+        <div class="q"><b>給料の「いくら入ったか」について</b><br>このアプリは銀行とつながっていないため（口座番号を入れない方針）、実際に入った額は分かりません。そこで給料日の朝に「予定 ¥280,000。入った額を確かめましょう」と出し、押すと記入画面で <b>このまま記入</b> か <b>金額を変える</b> を1回で選べるようにします。</div>
+      </div>
+      <div class="lock"><div class="clock">8:00</div><div class="day">12月25日 金曜日</div><div id="lockList"></div></div>
+    </div>
+    <div class="q"><b>決めたいこと：</b>通知の量（少なめ／ふつう／多め）と、ロック画面に金額を出すかどうか。<br>おすすめは <b>ふつう</b> と <b>出さない</b>（画面を見られても金額が分からない。押せばアプリの中で見られる）。</div>
+  </section>
+
+  <!-- ===================== 2. 貯金箱 ===================== -->
+  <section>
+    <h2>2. 共同財布の貯金箱</h2>
+    <p class="lead">いまの印（スクラム 3-4-1 と、最後尾の金貨）から形を作りました。選ぶと下で遊べます。積み立てるたびに、金貨を貯金箱に入れます。</p>
+    <div class="grid three" id="banks"></div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="controls" style="padding:0 0 10px">
+        <div class="seg" data-seg="mode"><button data-v="swing" aria-pressed="true">ワンタップ</button><button data-v="flick">はじく</button></div>
+        <div class="seg" data-seg="amt"><button data-v="1000">¥1,000</button><button data-v="5000" aria-pressed="true">¥5,000</button><button data-v="10000">¥10,000</button><button data-v="30000">¥30,000</button></div>
+      </div>
+      <div class="play">
+        <div><canvas id="cv" width="380" height="440" aria-label="貯金箱のミニゲーム"></canvas>
+          <div class="stat"><span>入った <b id="sum">¥0</b></span><span>投げた回数 <b id="tries">0</b></span><span>入った率 <b id="rate">—</b></span></div></div>
+        <dl class="rules">
+          <dt>金額が大きいほど、金貨が大きくなる</dt><dd>投入口の幅は同じなので、¥30,000 の金貨はぎりぎり通る大きさです。ふちに当たると跳ね返ります。</dd>
+          <dt>ワンタップ</dt><dd>金貨が振り子のように揺れます。画面を押した瞬間に手を離します。大きい金貨ほど揺れが速くなります。</dd>
+          <dt>はじく</dt><dd>金貨を引っぱって離すと飛びます。強さと向きを自分で決めます。</dd>
+          <dt>入らなくても、お金は減らない</dt><dd>外れたら金貨が戻ってくるだけです。記録は「積み立てる」を押した時点で済んでいて、ゲームは入れる演出です。</dd>
+          <dt>ほかに足せるもの（案）</dt><dd>二人とも入れた月は、貯金箱の色が少し変わる／目標に届いたら貯金箱が割れて、旅行の絵が出てくる。</dd>
+        </dl>
+      </div>
+    </div>
+    <div class="q"><b>決めたいこと：</b>貯金箱の形（A／B／C）と、遊び方（ワンタップ／はじく）。<br>おすすめは <b>C ラグビーボール</b>（SCRUM の名前とつながり、ほかのアプリと見分けやすい）と <b>ワンタップ</b>（片手ですぐ終わる）。</div>
+  </section>
+
+  <!-- ===================== 3. 旅行の絵 ===================== -->
+  <section>
+    <h2>3. 旅行積立の絵</h2>
+    <p class="lead">Gemini には<strong>アプリからつながりません</strong>。作っている今のうちに、行き先の種類ごとの絵（海・山・温泉・街・雪・海外の6枚）を私がまとめて作り、アプリに画像として同梱します。アプリから外のサービスにつながらないので、攻撃の入口にならず、使いすぎや課金も起きません。</p>
+    <div class="card" style="margin-bottom:12px"><label style="font-size:12.5px;color:var(--sub)">積み立てた割合 <b class="num" id="pctL" style="color:var(--ink)">40%</b></label><input type="range" id="pct" min="0" max="100" value="40"></div>
+    <div class="grid three">
+      <div class="card"><div class="trip pieces" id="t1"></div><div class="tripcap"><span>A. ピースが埋まる</span><b>おすすめ</b></div><p style="font-size:12px;color:var(--sub);margin-top:4px">1回積み立てるごとに1枚ずつ。どちらが入れたかで、ピースのふちの色を変えられます。</p></div>
+      <div class="card"><div class="trip fog" id="t2"></div><div class="tripcap"><span>B. 霧が晴れる</span></div><p style="font-size:12px;color:var(--sub);margin-top:4px">ぼやけた絵が、少しずつはっきりします。変化が小さく、毎回の達成感は弱めです。</p></div>
+      <div class="card"><div class="trip paint" id="t3"></div><div class="tripcap"><span>C. 色がつく</span></div><p style="font-size:12px;color:var(--sub);margin-top:4px">白黒の絵に色が戻ります。落ち着いた見た目です。</p></div>
+    </div>
+    <div class="q"><b>決めたいこと：</b>絵の出し方（A／B／C）。絵そのものは、方向が決まったら Gemini で6枚作って見てもらいます（この画面の絵は仮のものです）。</div>
+  </section>
+
+  <p class="src">参考：
+    <a href="https://webkit.org/?p=13878">WebKit：ホーム画面の Web アプリへの通知</a> ・
+    <a href="https://supabase.com/docs/guides/functions/schedule-functions.md">Supabase：決まった時刻に関数を動かす</a> ・
+    <a href="https://support.me.moneyforward.com/hc/ja/articles/24104545142425">マネーフォワード ME の通知</a> ・
+    <a href="https://apps.apple.com/jp/app/bacon-the-game/id1413085106">Bacon – The Game（ワンタップで離すタイミングの面白さ）</a> ・
+    <a href="https://www.producthunt.com/products/cookie-jar-savings">Cookie Jar Savings（物理で動く貯金瓶）</a> ・
+    <a href="https://heroiclabs.com/blog/understanding-piggy-bank-mechanics-mobile-games/">ゲームの貯金箱の仕組み</a>
+  </p>
+</div>
+
+<script>
+/* ---------- 共通 ---------- */
+const $ = s => document.querySelector(s);
+const state = { ntf: 'mid', lockamt: 'hide', bank: 'C', mode: 'swing', amt: 5000 };
+document.querySelectorAll('[data-seg]').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  seg.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  state[seg.dataset.seg] = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v;
+  renderNtf(); if (seg.dataset.seg !== 'ntf' && seg.dataset.seg !== 'lockamt') resetCoin();
+}));
+const MARK = `<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1F2A44"/><g fill="#F2F4F1"><circle cx="8" cy="8.5" r="3.1"/><circle cx="16" cy="8.5" r="3.1"/><circle cx="24" cy="8.5" r="3.1"/><circle cx="5.2" cy="16" r="3.1"/><circle cx="12.4" cy="16" r="3.1"/><circle cx="19.6" cy="16" r="3.1"/><circle cx="26.8" cy="16" r="3.1"/></g><circle cx="16" cy="23.5" r="3.4" fill="#B88A3B"/></svg>`;
+
+/* ---------- 1. 通知 ---------- */
+// [名前, 色, いつ, 金額あり, 金額なし, どの量で出すか]
+const NTF = [
+  ['残高不足（1週間前）', '#C23B22', '7日前 8:00', '12/27 三井住友 普通が ¥12,000 足りません', '12/27 の引き落としで、残高が足りない口座があります', 'few mid many'],
+  ['残高不足（3日前）', '#C23B22', '3日前 8:00', '同上（まだ足りないときだけ）', '同上（まだ足りないときだけ）', 'few mid many'],
+  ['残高不足（前日）', '#C23B22', '前日 20:00', '明日 三井住友 普通が ¥12,000 足りません', '明日の引き落としで、残高が足りない口座があります', 'few mid many'],
+  ['残高不足（当日）', '#C23B22', '当日 7:00', '今日 三井住友 普通が ¥12,000 足りません', '今日の引き落としで、残高が足りない口座があります', 'few mid many'],
+  ['給料日', '#0B6E4F', '当日 8:00', '給料日です。予定 ¥280,000。入った額を記入しましょう', '給料日です。入った額を記入しましょう', 'few mid many'],
+  ['カードの引き落とし', '#5C6679', '前日 20:00', '明日 楽天カード ¥16,200 が引き落とされます', '明日、カードの引き落としがあります', 'mid many'],
+  ['年払い（保険・年会費）', '#B88A3B', '1週間前 8:00', '12/28 火災保険 ¥15,000', '1週間後に年払いがあります', 'mid many'],
+  ['デート予算の残りわずか', '#C76B8A', '残り2割を切ったとき', '普段のデート あと ¥5,800（12日）', '普段のデートの予算が残りわずかです', 'mid many'],
+  ['記入わすれ', '#7FB3C8', '3日記入なし 21:00', '3日記入がありません。今日の分を記入しませんか', '同左', 'many'],
+  ['相手が共同の記入をした', '#8DA36B', 'すぐ', 'みどりさんが「水族館 ¥10,000」を記入しました', 'みどりさんが共同財布に記入しました', 'many'],
+  ['月のまとめ', '#1F2A44', '月初め 9:00', '11月は ¥192,950 使いました（前の月より −¥8,200）', '11月のまとめができました', 'many'],
+];
+function renderNtf() {
+  const show = state.lockamt === 'show';
+  $('#ntfRows').innerHTML = NTF.map(([n, c, w, a, h, lv]) => `<tr class="${lv.includes(state.ntf) ? '' : 'off'}"><td><span class="dot3" style="--c:${c}"></span>${n}</td><td><span class="when">${w}</span></td><td>${show ? a : h}</td></tr>`).join('');
+  const on = NTF.filter(r => r[5].includes(state.ntf));
+  $('#lockList').innerHTML = [on[4], on[0], on[on.length > 7 ? 9 : 5]].filter(Boolean).map(([n, , , a, h]) => `<div class="ntf">${MARK}<div><b>SCRUM WALLET</b><br>${show ? a : h}</div><small>今</small></div>`).join('')
+    + `<p style="font-size:11px;opacity:.7;text-align:center;margin-top:12px">${{ few: '少なめ', mid: 'ふつう', many: '多め' }[state.ntf]}：1か月に およそ ${state.ntf === 'few' ? '1〜2' : state.ntf === 'mid' ? '4〜6' : '15〜25'} 回</p>`;
+}
+renderNtf();
+
+/* ---------- 2. 貯金箱の形 ---------- */
+// それぞれ viewBox 0 0 200 150。投入口は (100, top) 付近
+const BANKS = {
+  A: { name: 'A. スクラム箱', note: 'いまの印をそのまま箱に。中の白い丸が、入れた金貨の数だけ金色に変わります。', top: 34,
+       svg: `<rect x="40" y="34" width="120" height="104" rx="26" fill="#1F2A44"/><rect x="82" y="30" width="36" height="8" rx="4" fill="#0E1528"/>
+             <g fill="#F2F4F1">${[[70,64],[100,64],[130,64],[58,92],[86,92],[114,92],[142,92]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="10"/>`).join('')}</g><circle cx="100" cy="120" r="11" fill="#B88A3B"/>` },
+  B: { name: 'B. ハートの箱', note: 'デート用の模様（ハート）と同じ形。かわいいけれど、ほかのアプリと似やすい形です。', top: 40,
+       svg: `<path d="M100 140 L42 82 C22 62 30 30 60 28 C78 27 92 38 100 50 C108 38 122 27 140 28 C170 30 178 62 158 82 Z" fill="#C76B8A"/><rect x="84" y="44" width="32" height="7" rx="3.5" fill="#7A3550"/>
+             <circle cx="100" cy="96" r="12" fill="#B88A3B"/><g fill="#fff" opacity=".85"><circle cx="66" cy="62" r="5"/><circle cx="134" cy="62" r="5"/></g>` },
+  C: { name: 'C. ラグビーボール', note: 'SCRUM（ラグビーの組み方）の名前どおり。縫い目の上が投入口です。横向きで、転がる動きも作れます。', top: 40, rec: true,
+       svg: `<ellipse cx="100" cy="92" rx="78" ry="50" fill="#8A5A3B"/><ellipse cx="100" cy="92" rx="78" ry="50" fill="none" stroke="#6B4329" stroke-width="3"/>
+             <path d="M38 92 Q100 70 162 92" stroke="#F2F4F1" stroke-width="2.5" fill="none" opacity=".5"/>
+             <rect x="82" y="38" width="36" height="8" rx="4" fill="#3E2716"/>
+             <g stroke="#F2F4F1" stroke-width="3" stroke-linecap="round">${[78,90,102,114].map(x=>`<line x1="${x+4}" y1="54" x2="${x+4}" y2="64"/>`).join('')}<line x1="76" y1="59" x2="126" y2="59"/></g>
+             <circle cx="100" cy="108" r="12" fill="#B88A3B"/>` },
+};
+$('#banks').innerHTML = Object.entries(BANKS).map(([k, b]) => `<button type="button" class="card bank" data-bank="${k}" aria-pressed="${k === state.bank}">
+  <svg viewBox="0 0 200 150">${b.svg}</svg><h3>${b.name}${b.rec ? '<span class="rec">おすすめ</span>' : ''}</h3><p>${b.note}</p></button>`).join('');
+document.querySelectorAll('[data-bank]').forEach(b => b.onclick = () => {
+  state.bank = b.dataset.bank; document.querySelectorAll('[data-bank]').forEach(x => x.setAttribute('aria-pressed', x === b)); resetCoin();
+});
+
+/* ---------- 2. ミニゲーム（自前の簡単な物理） ---------- */
+const cv = $('#cv'), ctx = cv.getContext('2d'), W = 380, H = 440;
+const SLOT = { x: 190, y: 290, w: 52 };          // 投入口：中心と幅
+const G = 1500, FLOOR = H - 14;
+const imgs = {};
+for (const [k, b] of Object.entries(BANKS)) { const i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150">${b.svg}</svg>`); imgs[k] = i; }
+const markImg = new Image(); markImg.src = 'data:image/svg+xml,' + encodeURIComponent(MARK.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+let coin, saved = 0, tries = 0, hits = 0, drag = null, flash = 0;
+const radius = a => ({ 1000: 10, 5000: 16, 10000: 20, 30000: 24.5 }[a]);
+function resetCoin() {
+  const r = radius(state.amt);
+  coin = state.mode === 'swing' ? { held: true, r, x: SLOT.x, y: 120, vx: 0, vy: 0, a: 0, phase: performance.now() }
+                                : { held: true, flick: true, r, x: 70, y: 150, vx: 0, vy: 0, a: 0 };
+}
+resetCoin();
+const bankRect = () => { const sc = 1.25, w = 200 * sc, h = 150 * sc, top = BANKS[state.bank].top * sc; return { x: SLOT.x - w / 2, y: SLOT.y - top, w, h }; };
+function throwCoin(vx, vy) { coin.held = false; coin.vx = vx; coin.vy = vy; tries++; }
+cv.addEventListener('pointerdown', e => {
+  if (!coin.held) return;
+  const p = pos(e);
+  if (state.mode === 'swing') { const s = swing(); throwCoin(s.vx, s.vy); }
+  else if (Math.hypot(p.x - coin.x, p.y - coin.y) < coin.r + 30) { drag = p; cv.setPointerCapture(e.pointerId); }
+});
+cv.addEventListener('pointermove', e => { if (drag) drag = pos(e); });
+cv.addEventListener('pointerup', () => { if (!drag) return; const dx = coin.x - drag.x, dy = coin.y - drag.y; drag = null; if (Math.hypot(dx, dy) > 12) throwCoin(dx * 7, dy * 7); });
+const pos = e => { const b = cv.getBoundingClientRect(); return { x: (e.clientX - b.left) * W / b.width, y: (e.clientY - b.top) * H / b.height }; };
+/** 振り子：大きい金貨ほど速く揺れる */
+function swing() {
+  const L = 95, speed = 2.2 + Math.log10(state.amt / 1000) * 1.2, A = 0.95;
+  const t = (performance.now() - coin.phase) / 1000, th = A * Math.sin(t * speed), w = A * speed * Math.cos(t * speed);
+  return { x: SLOT.x + L * Math.sin(th), y: 30 + L * Math.cos(th), vx: L * w * Math.cos(th), vy: -L * w * Math.sin(th), th };
+}
+function step(dt) {
+  if (coin.held) { if (state.mode === 'swing') Object.assign(coin, swing()); return; }
+  coin.vy += G * dt; coin.x += coin.vx * dt; coin.y += coin.vy * dt; coin.a += coin.vx * dt / coin.r;
+  // 壁
+  if (coin.x < coin.r) { coin.x = coin.r; coin.vx *= -0.6; } if (coin.x > W - coin.r) { coin.x = W - coin.r; coin.vx *= -0.6; }
+  if (coin.y < coin.r) { coin.y = coin.r; coin.vy *= -0.5; }
+  const L = SLOT.x - SLOT.w / 2, R = SLOT.x + SLOT.w / 2, B = bankRect();
+  if (!coin.inside) {
+    // 投入口のふち（点）に当たる
+    for (const ex of [L, R]) {
+      const dx = coin.x - ex, dy = coin.y - SLOT.y, d = Math.hypot(dx, dy);
+      if (d < coin.r && d > 0) { const nx = dx / d, ny = dy / d, vn = coin.vx * nx + coin.vy * ny; if (vn < 0) { coin.vx -= 1.55 * vn * nx; coin.vy -= 1.55 * vn * ny; } coin.x = ex + nx * coin.r; coin.y = SLOT.y + ny * coin.r; }
+    }
+    // 上面（投入口の外側）
+    const onTop = coin.x > B.x + 10 && coin.x < B.x + B.w - 10 && (coin.x < L || coin.x > R);
+    if (onTop && coin.y + coin.r > SLOT.y && coin.y < SLOT.y + 10 && coin.vy > 0) { coin.y = SLOT.y - coin.r; coin.vy *= -0.38; coin.vx *= 0.92; coin.vx += (coin.x < SLOT.x ? 30 : -30); }
+    // 通った
+    if (coin.y - coin.r * 0.2 > SLOT.y && coin.x > L && coin.x < R) { coin.inside = true; coin.vx = 0; }
+    else if (coin.y > SLOT.y + 4 && coin.x > B.x && coin.x < B.x + B.w && !(coin.x > L && coin.x < R)) { coin.y = Math.min(coin.y, SLOT.y - coin.r); }
+  }
+  if (coin.inside && coin.y > SLOT.y + 60) { hits++; saved += state.amt; flash = 1; navigator.vibrate?.(20); resetCoin(); }
+  if (coin.y > FLOOR - coin.r) { coin.y = FLOOR - coin.r; coin.vy *= -0.35; coin.vx *= 0.8; if (Math.abs(coin.vy) < 40 && !coin.missAt) coin.missAt = performance.now(); }
+  if (coin.missAt && performance.now() - coin.missAt > 500) resetCoin();
+  // ふちに乗って止まったときも、戻す
+  if (Math.hypot(coin.vx, coin.vy) < 25 && !coin.inside) { coin.still = (coin.still || 0) + dt; if (coin.still > 1.2) resetCoin(); } else coin.still = 0;
+}
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  const B = bankRect();
+  // 貯まった分の光
+  if (flash > 0) { ctx.fillStyle = `rgba(184,138,59,${flash * .25})`; ctx.beginPath(); ctx.arc(SLOT.x, SLOT.y + 50, 140 * (1.2 - flash * .2), 0, 7); ctx.fill(); flash = Math.max(0, flash - 0.03); }
+  ctx.fillStyle = '#DCE1E2'; ctx.fillRect(0, FLOOR, W, H - FLOOR);
+  if (imgs[state.bank].complete) ctx.drawImage(imgs[state.bank], B.x, B.y, B.w, B.h);
+  // 投入口の印
+  ctx.strokeStyle = 'rgba(194,59,34,.45)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(SLOT.x - SLOT.w / 2, SLOT.y - 0.5); ctx.lineTo(SLOT.x + SLOT.w / 2, SLOT.y - 0.5); ctx.stroke(); ctx.setLineDash([]);
+  // 振り子のひも・引っぱり線
+  if (coin.held && state.mode === 'swing') { ctx.strokeStyle = '#8C95A6'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(SLOT.x, 30); ctx.lineTo(coin.x, coin.y); ctx.stroke(); ctx.fillStyle = '#5C6679'; ctx.beginPath(); ctx.arc(SLOT.x, 30, 3, 0, 7); ctx.fill(); }
+  if (drag) { ctx.strokeStyle = '#1F2A44'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(coin.x, coin.y); ctx.lineTo(coin.x + (coin.x - drag.x), coin.y + (coin.y - drag.y)); ctx.stroke(); ctx.setLineDash([]); }
+  // 金貨（入っていく途中は投入口より下を隠す）
+  ctx.save();
+  if (coin.inside) { ctx.beginPath(); ctx.rect(0, 0, W, SLOT.y); ctx.clip(); }
+  ctx.translate(coin.x, coin.y); ctx.rotate(coin.a);
+  ctx.fillStyle = '#B88A3B'; ctx.beginPath(); ctx.arc(0, 0, coin.r, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#8E6A2B'; ctx.lineWidth = 2; ctx.stroke();
+  if (markImg.complete) { const s = coin.r * 1.05; ctx.drawImage(markImg, -s / 2, -s / 2, s, s); }
+  ctx.restore();
+  ctx.fillStyle = '#5C6679'; ctx.font = '12px "Noto Sans JP", sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(coin.held ? (state.mode === 'swing' ? '画面を押すと離します' : '金貨を引っぱって離す') : '', W / 2, 18);
+  $('#sum').textContent = '¥' + saved.toLocaleString(); $('#tries').textContent = tries; $('#rate').textContent = tries ? Math.round(hits / tries * 100) + '%' : '—';
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; for (let i = 0; i < 3; i++) step(dt / 3); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+/* ---------- 3. 旅行の絵（仮の絵：海と島） ---------- */
+const SCENE = `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6C58F"/><stop offset=".6" stop-color="#F3A97A"/><stop offset="1" stop-color="#E9D7C0"/></linearGradient>
+  <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4E8FA8"/><stop offset="1" stop-color="#1F4E6B"/></linearGradient></defs>
+  <rect width="240" height="110" fill="url(#sky)"/><circle cx="170" cy="92" r="20" fill="#FBE3B8"/>
+  <path d="M0 104 Q40 70 78 98 Q102 60 140 100 L140 112 L0 112Z" fill="#2E5D4B"/><rect y="108" width="240" height="72" fill="url(#sea)"/>
+  <g stroke="#FBE3B8" stroke-width="2" opacity=".7"><line x1="150" y1="120" x2="190" y2="120"/><line x1="158" y1="130" x2="182" y2="130"/><line x1="164" y1="140" x2="176" y2="140"/></g>
+  <path d="M40 150 l10 -6 l10 6z" fill="#F2F4F1"/><line x1="50" y1="144" x2="50" y2="132" stroke="#F2F4F1" stroke-width="1.5"/><path d="M50 132 l8 8 h-8z" fill="#F2F4F1"/></svg>`;
+['#t1', '#t2', '#t3'].forEach(s => $(s).innerHTML = SCENE);
+$('#t1').insertAdjacentHTML('beforeend', `<div class="cover">${Array.from({ length: 24 }, () => '<i></i>').join('')}</div>`);
+const order = Array.from({ length: 24 }, (_, i) => i).sort((a, b) => ((a * 7) % 24) - ((b * 7) % 24));
+function renderTrip() {
+  const p = +$('#pct').value; $('#pctL').textContent = p + '%';
+  const n = Math.round(p / 100 * 24), cells = $('#t1').querySelectorAll('.cover i');
+  order.forEach((k, i) => cells[k].classList.toggle('on', i < n));
+  $('#t2 svg').style.filter = `blur(${(1 - p / 100) * 10}px)`;
+  $('#t3 svg').style.filter = `grayscale(${1 - p / 100}) brightness(${0.95 + p / 2000})`;
+}
+$('#pct').oninput = renderTrip; renderTrip();
+</script>
+</body>
+</html>

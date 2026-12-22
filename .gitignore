@@ -1,0 +1,9 @@
+.DS_Store
+node_modules/
+.env
+.env.*
+*.local
+supabase/.temp/
+supabase/.branches/
+# Gemini で作った旅行の絵の元画像（1枚約4MB・計130MB）。アプリには WebP にした frontend/img/trip/ を使う
+design/trip-src/

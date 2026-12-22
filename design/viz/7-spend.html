@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>支出画面（ツリーマップ × カレンダー） — SCRUM WALLET</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  @media (min-width:900px){ .page.wide, .page.wide + .navbar{ max-width:960px; } }
+  .setting{ display:flex; align-items:center; gap:10px; padding:14px 16px 0; font-size:12px; color:var(--sub); flex-wrap:wrap; }
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; padding:8px 20px 0; min-height:34px; align-items:center; }
+  .chip{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:3px 6px 3px 10px; font-size:12px; cursor:pointer; }
+  .chip i{ width:8px; height:8px; border-radius:2px; background:var(--c); }
+  .chip span.x{ display:inline-grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--bg); font-size:12px; line-height:1; }
+  .chips .none{ font-size:12px; color:var(--sub); }
+
+  .views{ display:grid; gap:14px; margin-top:8px; }
+  @media (min-width:900px){ .views.both{ grid-template-columns:380px 1fr; align-items:start; } }
+  .view{ transition:opacity .35s; }
+  .view[hidden]{ display:none; }
+  .vh{ display:flex; justify-content:space-between; align-items:baseline; padding:0 20px; font-size:12px; color:var(--sub); }
+  .vh b{ color:var(--ink); font-size:13px; }
+
+  .cal{ display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin:6px 16px 0; }
+  .cal .wd{ font-size:10.5px; color:var(--sub); text-align:center; }
+  .day{ aspect-ratio:1/1.05; border-radius:8px; background:var(--surface); position:relative; padding:4px 5px; cursor:pointer; border:0; text-align:left;
+        display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; transition:background-color .45s, opacity .3s, box-shadow .2s; }
+  .compact .day{ aspect-ratio:1/.78; }
+  .day .n{ font-family:var(--mono); font-size:10px; }
+  .day .a{ font-family:var(--mono); font-size:9.5px; text-align:right; }
+  .compact .day .a{ display:none; }
+  .day.plan{ color:var(--sub) !important; box-shadow:inset 0 0 0 1px var(--line); }
+  .day.today .n{ color:#fff; background:var(--inkan); border-radius:4px; padding:0 3px; align-self:flex-start; }
+  .day.out{ opacity:.35; }
+  .day.sel{ box-shadow:inset 0 0 0 2px var(--ink); }
+  .day.pad{ visibility:hidden; }
+  .scale{ display:flex; align-items:center; gap:6px; padding:6px 20px 0; font-size:10.5px; color:var(--sub); }
+  .scale b{ display:block; width:96px; height:7px; border-radius:4px; background:var(--g); transition:background .4s; }
+
+  .tile{ cursor:pointer; }
+  .grp-label{ font-size:11.5px; font-weight:700; fill:var(--ink); pointer-events:none; }
+  .tm-empty{ font-size:12.5px; fill:var(--sub); }
+
+  .book{ margin:14px 16px 0; background:var(--surface); border-radius:12px; padding:2px 14px 6px; font-size:13px; }
+  .book h3{ font-size:12px; color:var(--sub); font-weight:500; padding:10px 0 4px; display:flex; justify-content:space-between; }
+  .row{ display:grid; grid-template-columns:38px 1fr auto; gap:8px; align-items:center; padding:7px 0; border-top:1px dashed var(--line); transition:background .3s; }
+  .row .d{ font-family:var(--mono); font-size:11px; color:var(--sub); }
+  .row .m{ display:flex; align-items:center; gap:7px; min-width:0; }
+  .row .m i{ width:8px; height:8px; border-radius:2px; background:var(--c); flex:none; }
+  .row .m small{ color:var(--sub); font-size:11px; white-space:nowrap; }
+  .row .tag{ font-size:10px; border:1px solid var(--gold); color:var(--gold); border-radius:4px; padding:0 4px; }
+  .row.plan .num{ color:var(--sub); }
+  .row.hit{ background:#EEF4F7; }
+</style>
+</head>
+<body>
+<div class="page wide">
+  <div class="top"><a href="index.html">‹ 一覧へ</a><span>2026年12月17日</span></div>
+  <div class="title"><small>支出・12月</small><h1>ツリーマップ × カレンダー</h1>
+    <p>カレンダーで日付を押すと、ツリーマップがその日だけになります。もう1日押すと、その間の期間になります。ツリーマップでカテゴリを押すと、カレンダーがそのカテゴリだけの濃さに変わります。</p></div>
+
+  <div class="setting">表示
+    <div class="seg" id="show"><button data-v="both" aria-pressed="true">両方</button><button data-v="tm" aria-pressed="false">ツリーマップ</button><button data-v="cal" aria-pressed="false">カレンダー</button></div>
+    <span>（設定に保存されます）</span>
+  </div>
+
+  <div class="headline"><small id="hl-label">12月の支出（予定を含む）</small><div class="big num" id="big"></div></div>
+  <div class="chips" id="chips"></div>
+
+  <div class="views both" id="views">
+    <section class="view" id="v-cal">
+      <div class="vh"><b>日付</b><span>押すと期間を選べます</span></div>
+      <div class="cal compact" id="cal"></div>
+      <div class="scale"><span>少</span><b id="grad"></b><span>多</span><span style="margin-left:auto">薄い色＝予定だけの日</span></div>
+    </section>
+    <section class="view" id="v-tm">
+      <div class="vh"><b id="tm-title">カテゴリ</b><span id="tm-hint">押すとそのカテゴリに絞ります</span></div>
+      <div class="stage"><svg id="tm"></svg></div>
+    </section>
+  </div>
+
+  <div class="book"><h3><span>明細</span><span id="cnt"></span></h3><div id="rows"></div></div>
+</div>
+<nav class="navbar" aria-label="画面の切り替え">
+  <a href="#"><span class="material-symbols-rounded">edit_note</span>記入</a>
+  <a href="#" aria-current="page"><span class="material-symbols-rounded">space_dashboard</span>支出</a>
+  <a href="6-waterfall.html"><span class="material-symbols-rounded">timeline</span>これから</a>
+  <a href="#"><span class="material-symbols-rounded">favorite</span>共同財布</a>
+</nav>
+<p class="foot">試作です。金額・口座はすべて架空のものです。</p>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="data.js"></script>
+<script>
+const { SPEND, CATS, METHODS, viaColor, fmt, yen, sum, TODAY } = W;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S = { show:'both', cat:null, from:null, to:null, hit:null };
+const inRange = t => S.from==null || (t.d>=S.from && t.d<=(S.to??S.from));
+// 予定は薄い色（斜線は取り分け専用）
+const tint = t => t.plan ? d3.interpolateRgb(CATS[t.cat].color,'#fff')(.62) : CATS[t.cat].color;
+const rowsNow = () => SPEND.filter(t => inRange(t) && (!S.cat || t.cat===S.cat));
+
+// ---------- カレンダー ----------
+const first = new Date(2026,11,1).getDay();
+const cal = document.getElementById('cal');
+function drawCal(){
+  const pool = S.cat ? SPEND.filter(t=>t.cat===S.cat) : SPEND;
+  const byDay = d3.group(pool, t=>t.d);
+  const max = d3.max([...byDay.values()], a=>sum(a,t=>t.amt)) || 1;
+  const hi = S.cat ? CATS[S.cat].color : '#1F2A44';
+  const color = S.cat ? d3.scaleLinear().domain([0,max]).range(['#FFFFFF',hi]).interpolate(d3.interpolateLab)
+                      : d3.scaleLinear().domain([0,max*.35,max]).range(['#FFFFFF','#7FB3C8','#1F2A44']).interpolate(d3.interpolateLab);
+  document.getElementById('grad').style.setProperty('--g', `linear-gradient(90deg, ${color(0)}, ${color(max*.5)}, ${color(max)})`);
+  cal.classList.toggle('compact', S.show==='both');
+  let h = ['日','月','火','水','木','金','土'].map(w=>`<span class="wd">${w}</span>`).join('');
+  for(let i=0;i<first;i++) h += '<span class="day pad"></span>';
+  for(let d=1; d<=31; d++){
+    const rows = byDay.get(d)||[], v = sum(rows,t=>t.amt), plan = rows.length && rows.every(t=>t.plan);
+    const actual = sum(rows.filter(t=>!t.plan),t=>t.amt);
+    const bg = plan ? d3.interpolateRgb(color(v),'#fff')(.7) : color(actual);
+    const dark = !plan && d3.hsl(color(actual)).l < .55;
+    const sel = S.from!=null && d>=S.from && d<=(S.to??S.from);
+    const out = S.from!=null && !sel;
+    h += `<button class="day ${d===TODAY?'today':''} ${plan?'plan':''} ${sel?'sel':''} ${out?'out':''}" data-d="${d}"
+      aria-label="12月${d}日 ${fmt(v)}円" aria-pressed="${sel}" style="background-color:${bg};color:${dark?'#fff':'var(--ink)'}">
+      <span class="n">${d}</span><span class="a">${v?fmt(v):''}</span></button>`;
+  }
+  cal.innerHTML = h;
+}
+cal.onclick = e=>{
+  const b = e.target.closest('.day'); if(!b||!b.dataset.d) return; const d = +b.dataset.d;
+  if(S.from==null){ S.from=d; S.to=null; }                         // 1日目
+  else if(S.to==null && d===S.from){ S.from=null; }                 // 同じ日をもう一度 → 解除
+  else if(S.to==null){ S.to=Math.max(d,S.from); S.from=Math.min(d,S.from); } // 2日目 → 期間
+  else { S.from=d; S.to=null; }                                     // 期間があるとき → 選び直し
+  render();
+};
+
+// ---------- ツリーマップ ----------
+const svg = d3.select('#tm');
+const gTiles = svg.append('g'), gGrp = svg.append('g'), gLab = svg.append('g');
+function drawTm(){
+  const Wd = document.querySelector('#v-tm .stage').clientWidth;
+  const Ht = S.show==='tm' ? 430 : (innerWidth>=900 ? 380 : 300);
+  svg.attr('viewBox',`0 0 ${Wd} ${Ht}`).style('height',Ht+'px');
+  const data = rowsNow();
+  // カテゴリを選ぶと、その中を支払い手段で分ける
+  const k = S.cat ? 'via' : 'cat';
+  document.getElementById('tm-title').textContent = S.cat ? `${CATS[S.cat].name}の支払い手段` : 'カテゴリ';
+  document.getElementById('tm-hint').textContent = S.cat ? '押すと明細に印が付きます' : '押すとそのカテゴリに絞ります';
+  const root = d3.hierarchy({ children: d3.groups(data, t=>t[k]).map(([key,r])=>({ key, children:r.map(t=>({t})) })) })
+    .sum(d=>d.t?d.t.amt:0).sort((a,b)=>b.value-a.value);
+  d3.treemap().size([Wd,Ht]).paddingOuter(3).paddingTop(d=>d.depth===1?20:0).paddingInner(2).round(true).tile(d3.treemapSquarify.ratio(1.2))(root);
+  const T = d3.transition().duration(reduce?0:600).ease(d3.easeCubicOut);
+  const box = sel => sel.attr('x',d=>d.x0).attr('y',d=>d.y0).attr('width',d=>Math.max(0,d.x1-d.x0)).attr('height',d=>Math.max(0,d.y1-d.y0));
+
+  gTiles.selectAll('rect').data(root.leaves().filter(d=>d.data.t), d=>d.data.t.id).join(
+      en=>en.append('rect').attr('class','tile').attr('rx',2).attr('opacity',0).call(box),
+      up=>up, ex=>ex.transition(T).attr('opacity',0).remove())
+    .attr('fill',d=>tint(d.data.t))
+    .attr('stroke',d=>d.data.t.id===S.hit?'#1F2A44':'none').attr('stroke-width',2)
+    .on('click',(e,d)=>{ if(!S.cat){ S.cat=d.data.t.cat; S.hit=null; } else S.hit = d.data.t.id; render(); })
+    .transition(T).attr('opacity',1).call(box);
+
+  const groups = root.children||[];
+  gGrp.selectAll('rect').data(groups, d=>k+d.data.key).join('rect').attr('fill','none').attr('rx',3)
+    .attr('stroke','#1F2A44').attr('stroke-opacity',.55).attr('pointer-events','none').transition(T).call(box);
+  gLab.selectAll('*').remove();
+  groups.forEach(d=>{ const w=d.x1-d.x0; if(w<40) return;
+    const name = k==='cat' ? CATS[d.data.key].name : METHODS[d.data.key].name;
+    gLab.append('text').attr('class','grp-label').attr('x',d.x0+5).attr('y',d.y0+14)
+      .style('fill', k==='via' ? viaColor(d.data.key) : 'var(--ink)').text(w>104 ? `${name} ${fmt(d.value)}` : name);
+    gLab.append('rect').attr('x',d.x0).attr('y',d.y0).attr('width',w).attr('height',18).attr('fill','transparent').style('cursor','pointer')
+      .on('click',()=>{ if(k==='cat'){ S.cat=d.data.key; render(); } });
+  });
+  if(!data.length) gLab.append('text').attr('class','tm-empty').attr('x',Wd/2).attr('y',Ht/2).attr('text-anchor','middle').text('この期間の支出はありません');
+  gLab.attr('opacity',0).transition().delay(reduce?0:380).duration(200).attr('opacity',1);
+}
+
+// ---------- 見出し・絞り込み・明細 ----------
+function drawText(){
+  const data = rowsNow();
+  const period = S.from==null ? '12月' : S.to==null ? `12/${S.from}` : `12/${S.from}〜12/${S.to}`;
+  document.getElementById('hl-label').textContent = `${period}の${S.cat?CATS[S.cat].name:'支出'}（予定を含む）`;
+  document.getElementById('big').textContent = yen(sum(data,t=>t.amt));
+  const chips = [];
+  if(S.from!=null) chips.push(`<button class="chip" data-clear="date">${period}<span class="x" aria-hidden="true">×</span></button>`);
+  if(S.cat) chips.push(`<button class="chip" data-clear="cat"><i style="--c:${CATS[S.cat].color}"></i>${CATS[S.cat].name}<span class="x" aria-hidden="true">×</span></button>`);
+  document.getElementById('chips').innerHTML = chips.join('') || '<span class="none">絞り込みなし</span>';
+  const list = [...data].sort((a,b)=>a.d-b.d||a.id-b.id);
+  document.getElementById('cnt').textContent = `${list.length}件`;
+  document.getElementById('rows').innerHTML = list.map(t=>`<div class="row ${t.plan?'plan':''} ${t.id===S.hit?'hit':''}" id="r${t.id}">
+      <span class="d">12/${t.d}</span>
+      <span class="m"><i style="--c:${CATS[t.cat].color}"></i>${t.memo}${t.plan?'<small>予定</small>':''}${t.joint?'<span class="tag">共同</span>':''}<small>${METHODS[t.via].name}</small></span>
+      <span class="num">${fmt(t.amt)}</span></div>`).join('');
+  if(S.hit!=null){ const r=document.getElementById('r'+S.hit); if(r) r.scrollIntoView({block:'nearest', behavior: reduce?'auto':'smooth'}); }
+}
+document.getElementById('chips').onclick = e=>{ const c=e.target.closest('[data-clear]'); if(!c) return;
+  if(c.dataset.clear==='date'){ S.from=S.to=null; } else { S.cat=null; } S.hit=null; render(); };
+
+document.getElementById('show').onclick = e=>{ const v=e.target.dataset.v; if(!v) return; S.show=v;
+  e.currentTarget.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===v));
+  render(); };
+
+function render(){
+  document.getElementById('v-cal').hidden = S.show==='tm';
+  document.getElementById('v-tm').hidden = S.show==='cal';
+  document.getElementById('views').classList.toggle('both', S.show==='both');
+  drawCal(); if(S.show!=='cal') drawTm(); drawText();
+}
+addEventListener('resize', ()=>{ if(S.show!=='cal') drawTm(); });
+document.fonts.ready.then(render); render();
+</script>
+</body>
+</html>

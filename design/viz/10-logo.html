@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ロゴ案 — SCRUM WALLET</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .page{ max-width:980px; }
+  section{ padding:18px 16px 0; }
+  section > h2{ font-family:var(--display); font-size:18px; margin:6px 4px 4px; }
+  section > p.lead{ font-size:13px; color:var(--sub); margin:0 4px 12px; }
+  .card{ background:var(--surface); border-radius:16px; padding:16px; }
+  .logos{ display:grid; gap:14px; }
+  @media (min-width:860px){ .logos{ grid-template-columns:1fr 1fr; } }
+  .logo h3{ font-family:var(--display); font-size:16px; margin:0 0 2px; display:flex; align-items:center; gap:8px; }
+  .logo h3 .k{ font-family:var(--mono); font-size:12px; color:var(--sub); font-weight:500; }
+  .rec{ font-size:10.5px; border:1px solid var(--gold); color:var(--gold); border-radius:4px; padding:0 5px; font-weight:400; }
+  .logo .idea{ font-size:13px; color:var(--sub); margin:2px 0 12px; }
+  .show{ display:grid; grid-template-columns:auto 1fr; gap:14px; align-items:center; }
+  .show .big{ width:112px; height:112px; border-radius:26px; overflow:hidden; box-shadow:0 8px 20px -10px rgba(31,42,68,.5); }
+  .show .big svg, .sizes svg{ display:block; width:100%; height:100%; }
+  .sizes{ display:flex; align-items:flex-end; gap:12px; margin-bottom:10px; }
+  .sizes span{ display:block; overflow:hidden; }
+  .sizes small{ display:block; font-size:10px; color:var(--sub); text-align:center; margin-top:3px; font-family:var(--mono); }
+  .lockup{ display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; }
+  .lockup .m{ width:30px; height:30px; flex:none; }
+  .lockup b{ font-family:var(--wordmark); font-stretch:112%; font-weight:800; font-size:17px; letter-spacing:.02em; }
+  .meaning{ list-style:none; margin:12px 0 0; font-size:12.5px; display:grid; gap:4px; }
+  .meaning li{ display:grid; grid-template-columns:76px 1fr; gap:8px; }
+  .meaning li span:first-child{ color:var(--sub); }
+  .home{ background:linear-gradient(170deg,#C9D6DF,#9FB4C2); border-radius:22px; padding:18px; display:grid; grid-template-columns:repeat(5,1fr); gap:16px 10px; }
+  .home div{ text-align:center; font-size:11px; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.35); }
+  .home .ic{ width:58px; height:58px; margin:0 auto 4px; border-radius:14px; overflow:hidden; box-shadow:0 4px 10px -4px rgba(0,0,0,.4); }
+  .home .ic svg{ width:100%; height:100%; display:block; }
+  .home .other .ic{ background:#fff; display:grid; place-items:center; color:#8A93A0; font-family:'Material Symbols Rounded'; font-size:30px; }
+  .q{ border-left:3px solid var(--gold); background:#FBF6EC; border-radius:0 10px 10px 0; padding:10px 12px; font-size:13px; margin-top:12px; }
+  .q b{ font-family:var(--display); }
+  .anim svg .push-l{ animation:pushL 2.4s var(--ease) infinite; } .anim svg .push-r{ animation:pushR 2.4s var(--ease) infinite; }
+  @keyframes pushL{ 0%,100%{ transform:translateX(-3px); } 45%,60%{ transform:none; } }
+  @keyframes pushR{ 0%,100%{ transform:translateX(3px); } 45%,60%{ transform:none; } }
+  .anim svg .kick{ transform-box:fill-box; transform-origin:center; animation:kick 2.4s var(--ease) infinite; }
+  @keyframes kick{ 0%{ transform:translate(0,34px) scale(.5) rotate(0); opacity:0; } 10%{ opacity:1; } 55%,85%{ transform:none; opacity:1; } 100%{ transform:none; opacity:0; } }
+  @media (prefers-reduced-motion: reduce){ .anim svg *{ animation:none !important; } }
+  .src{ font-size:12px; color:var(--sub); padding:16px 20px 0; }
+  .src a{ color:var(--sub); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><a href="index.html">← 試作の一覧</a><span>ロゴ案</span></div>
+
+  <section>
+    <h2>SCRUM WALLET のロゴ 5案</h2>
+    <p class="lead">どれも紺・金・セージの3色で、アプリの色とそろえています。ホーム画面のアイコン、16px（ブラウザのタブ）、文字と並べた形で見比べられます。A と D はアイコンの中で小さく動きます（開いたときの動きの例）。</p>
+    <div class="logos" id="logos"></div>
+  </section>
+
+  <section>
+    <h2>ホーム画面に置いたとき</h2>
+    <p class="lead">ほかのアプリと並んだときに見分けられるか。いちばん小さい大きさで比べるのが大事です。</p>
+    <div class="home" id="home"></div>
+    <div class="q"><b>決めたいこと：</b>どの案にするか（組み合わせや手直しも歓迎です）。<br>おすすめは <b>A スクラムのアーチ</b>。スクラムを組むと、二つの列がアーチ（屋根）になります。その屋根の下に金貨があるので、「二人で組んで家のお金を守る」＝家計 がそのまま形になります。小さくしても「山形の点と金貨」で見分けられ、いまの印（点と金貨）からも自然に移れます。</div>
+  </section>
+
+  <p class="src">調べたもの：<a href="https://www.istructe.org/resources/blog/the-structure-of-a-scrum/">スクラムはアーチの構造（IStructE）</a>・<a href="https://creativepool.com/fend/projects/no-woman-no-try-womens-rugby-reimagined-brand-identity-for-no-woman-no-try/who-pooled">前へ傾けて押す力を出す例（No Woman No Try）</a>・<a href="https://www.adobe.com/uk/express/discover/ideas/logo/trends">小さな画面では単純な形が強い（Adobe）</a>・<a href="https://joingerald.com/blog/fintech-logo">家計アプリは単純な記号と信頼できる色（Gerald）</a>・<a href="https://www.shopify.com/blog/logo-trends">2026年のロゴの傾向（Shopify）</a></p>
+</div>
+
+<script>
+const NAVY = '#1F2A44', CREAM = '#F2F4F1', GOLD = '#B88A3B', SAGE = '#8DA36B';
+const bgRect = (on) => on ? `<rect width="64" height="64" fill="${NAVY}"/>` : `<rect width="64" height="64" fill="#fff"/>`;
+const fg = on => on ? CREAM : NAVY;
+
+/* 中身はすべて viewBox 0 0 64 64。on = 紺地（アイコン）か白地か */
+const LOGOS = [
+  { k: 'A', name: 'スクラムのアーチ', rec: true, anim: true,
+    idea: '二つの列が組んでアーチ（屋根）になり、その下に金貨。スクラムの形と「家（家計）を二人で支える」を重ねました。',
+    meaning: [['スクラム', '組んだ二つの列が真ん中で合わさる'], ['家計', '屋根＝家、その下の金貨＝家のお金'], ['新しさ', '開くと二つの列が押し合って組む動き']],
+    svg: on => `${bgRect(on)}
+      <g class="push-l" fill="${fg(on)}"><circle cx="12" cy="50" r="5.4"/><circle cx="19" cy="38" r="5.4"/><circle cx="26.5" cy="26.5" r="5.4"/></g>
+      <g class="push-r" fill="${SAGE}"><circle cx="52" cy="50" r="5.4"/><circle cx="45" cy="38" r="5.4"/><circle cx="37.5" cy="26.5" r="5.4"/></g>
+      <circle cx="32" cy="46" r="7.6" fill="${GOLD}"/><circle cx="32" cy="46" r="4" fill="none" stroke="${on ? NAVY : '#fff'}" stroke-width="1.6" opacity=".55"/>` },
+  { k: 'B', name: '重なる肩', idea: '前へ傾いて肩を組む二人。重なった部分だけ金色で、そこが「共同財布」。二人の財布は別々で、重ねた分だけを一緒に使う、このアプリの仕組みそのものです。',
+    meaning: [['スクラム', '前へ傾いて組む肩（バインド）'], ['家計', '重なり＝共同財布、それ以外は自分だけ'], ['新しさ', '「全部共有しない」二人の家計を形にした']],
+    svg: on => `${bgRect(on)}<defs><clipPath id="bl${on ? 1 : 0}"><ellipse cx="25" cy="35" rx="13" ry="19" transform="rotate(-18 25 35)"/></clipPath></defs>
+      <ellipse cx="25" cy="35" rx="13" ry="19" transform="rotate(-18 25 35)" fill="${fg(on)}"/>
+      <ellipse cx="39" cy="35" rx="13" ry="19" transform="rotate(18 39 35)" fill="${SAGE}"/>
+      <g clip-path="url(#bl${on ? 1 : 0})"><ellipse cx="39" cy="35" rx="13" ry="19" transform="rotate(18 39 35)" fill="${GOLD}"/></g>` },
+  { k: 'C', name: 'がま口ボール', idea: '前へ傾けたラグビーボールに、がま口の留め金。共同財布の貯金箱（ラグビーボール）とつながり、「財布」がひと目でわかります。',
+    meaning: [['スクラム', 'ラグビーボール・20°の前傾'], ['家計', 'がま口＝財布'], ['新しさ', 'アプリの中の貯金箱と同じ形で、使うほど覚えやすい']],
+    svg: on => `${bgRect(on)}<g transform="rotate(-24 32 34)">
+      <ellipse cx="32" cy="36" rx="24" ry="15" fill="${GOLD}"/>
+      <path d="M10 33 Q32 25 54 33" fill="none" stroke="${on ? NAVY : NAVY}" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="28" cy="25.5" r="3.4" fill="${fg(on)}" stroke="${on ? NAVY : NAVY}" stroke-width="1.4"/><circle cx="36" cy="25.5" r="3.4" fill="${fg(on)}" stroke="${on ? NAVY : NAVY}" stroke-width="1.4"/>
+      <g stroke="${on ? NAVY : NAVY}" stroke-width="2" stroke-linecap="round" opacity=".55"><line x1="26" y1="40" x2="38" y2="40"/><line x1="28" y1="37" x2="28" y2="43"/><line x1="32" y1="37" x2="32" y2="43"/><line x1="36" y1="37" x2="36" y2="43"/></g></g>` },
+  { k: 'D', name: '¥のゴールポスト', anim: true, idea: '円記号 ¥ をＹ字のゴールポストに見立て、金色のボールがバーの上を越えていく形。「決める・入れる」＝目標に届く、を表します。',
+    meaning: [['スクラム', 'ゴールポストとキック'], ['家計', '¥ の形そのもの'], ['新しさ', '開くとボールがポストを越えて「入る」動き']],
+    svg: on => `${bgRect(on)}<g stroke="${fg(on)}" stroke-width="5" stroke-linecap="round" fill="none">
+      <path d="M16 10 L32 32 L48 10"/><line x1="32" y1="32" x2="32" y2="56"/><line x1="20" y1="38" x2="44" y2="38"/><line x1="20" y1="47" x2="44" y2="47"/></g>
+      <g class="kick"><ellipse cx="32" cy="16" rx="6.2" ry="4" transform="rotate(-25 32 16)" fill="${GOLD}"/></g>` },
+  { k: 'E', name: '3-4-1 の金貨', idea: 'いまの印を整えた案。スクラムの 3-4-1 の並びを前へ少し傾け、最後尾の No.8 を金貨にしました。いちばん後ろから押す「貯める力」。',
+    meaning: [['スクラム', 'フォワード8人の並び 3-4-1'], ['家計', 'No.8 が金貨（押し上げる貯金）'], ['新しさ', 'いまの印と同じなので、移しかえが要らない']],
+    svg: on => `${bgRect(on)}<g transform="skewX(-12) translate(7 0)" fill="${fg(on)}">
+      <circle cx="19" cy="17" r="5.2"/><circle cx="32" cy="17" r="5.2"/><circle cx="45" cy="17" r="5.2"/>
+      <circle cx="13" cy="31" r="5.2"/><circle cx="25.5" cy="31" r="5.2"/><circle cx="38.5" cy="31" r="5.2"/><circle cx="51" cy="31" r="5.2"/></g>
+      <circle cx="28" cy="47" r="7.5" fill="${GOLD}"/><circle cx="28" cy="47" r="4" fill="none" stroke="${on ? NAVY : '#fff'}" stroke-width="1.6" opacity=".55"/>` },
+];
+
+const svg = (l, on, cls = '') => `<svg viewBox="0 0 64 64" class="${cls}" aria-hidden="true">${l.svg(on)}</svg>`;
+document.getElementById('logos').innerHTML = LOGOS.map(l => `<article class="card logo">
+  <h3><span class="k">${l.k}</span>${l.name}${l.rec ? '<span class="rec">おすすめ</span>' : ''}</h3>
+  <p class="idea">${l.idea}</p>
+  <div class="show">
+    <div class="big ${l.anim ? 'anim' : ''}" role="img" aria-label="${l.name}のアイコン">${svg(l, true)}</div>
+    <div>
+      <div class="sizes">
+        <div><span style="width:48px;height:48px;border-radius:11px">${svg(l, true)}</span><small>48</small></div>
+        <div><span style="width:32px;height:32px;border-radius:7px">${svg(l, true)}</span><small>32</small></div>
+        <div><span style="width:16px;height:16px;border-radius:3px">${svg(l, true)}</span><small>16</small></div>
+        <div><span style="width:48px;height:48px;border-radius:11px;border:1px solid var(--line)">${svg(l, false)}</span><small>白地</small></div>
+      </div>
+      <div class="lockup"><span class="m">${svg(l, false)}</span><b>SCRUM WALLET</b></div>
+    </div>
+  </div>
+  <ul class="meaning">${l.meaning.map(([a, b]) => `<li><span>${a}</span><span>${b}</span></li>`).join('')}</ul>
+</article>`).join('');
+
+const others = [['chat', 'メッセージ'], ['photo_camera', 'カメラ'], ['map', '地図'], ['music_note', '音楽'], ['calendar_month', 'カレンダー']];
+document.getElementById('home').innerHTML = LOGOS.map(l => `<div><div class="ic">${svg(l, true)}</div>${l.k} ${l.name}</div>`).join('')
+  + others.map(([i, n]) => `<div class="other"><div class="ic">${i}</div>${n}</div>`).join('');
+
+</script>
+</body>
+</html>
