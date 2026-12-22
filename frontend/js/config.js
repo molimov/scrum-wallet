@@ -8,7 +8,7 @@
  * 手元から本番を見たいときだけ ?live=1 を付ける（?live=0 で戻る）。
  */
 /** vapid：通知の公開鍵（公開してよい値。秘密鍵は Supabase の Edge Function の秘密の設定にだけ置く） */
-export const DEFAULT_SUPABASE = { url: '', anonKey: '', vapid: '' };
+export const DEFAULT_SUPABASE = { url: 'https://viviwqrnlfxxflojsjcv.supabase.co', anonKey: 'sb_publishable_wp_UYlXiKLsP_CcRwPmGpA_JUlmqqrK', vapid: '' };
 
 const LS_KEY = 'wallet.supabase';
 const LS_LIVE = 'wallet.live';
