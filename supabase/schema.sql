@@ -27,6 +27,18 @@ create table if not exists public.profiles (
   created_at   timestamptz not null default now()
 );
 
+-- 登録と同時に、プロフィールと設定の行を作る（メールの確認がオンだと、登録直後はまだログインしていないため、端末からは作れない）
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, display_name)
+  values (new.id, coalesce(nullif(left(trim(new.raw_user_meta_data->>'display_name'), 20), ''), 'わたし'))
+  on conflict (id) do nothing;
+  insert into public.settings (user_id) values (new.id) on conflict (user_id) do nothing;
+  return new;
+end $$;
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+
 -- ---------- パートナー（お付き合い申請） ----------
 create table if not exists public.partnerships (
   id          uuid primary key default gen_random_uuid(),
@@ -332,6 +344,10 @@ create policy push_queue_partner on public.push_queue for insert to authenticate
 --                  'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key')),
 --       body := '{}'::jsonb) $$);
 
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
 
 -- =====================================================================
 -- 表の権限（Data API から触れるもの）

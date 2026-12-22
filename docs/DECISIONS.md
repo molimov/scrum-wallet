@@ -237,3 +237,8 @@
 - **名前も暗号化**：口座・カード・カテゴリ・固定費・積み立ての名前、メモ、理由を端末で暗号化する（形式 e2、`frontend/js/fields.js`）。相手にも見える行は自分の鍵と二人の鍵の両方で包む。金額・日付・種類は暗号化しない（サーバー側の形の確認と、将来の集計のため）。
 - 表示名（profiles.display_name）は、鍵を作る前に相手を探すときに使うので平文のまま。ニックネームを推奨。
 - **部品を同梱**：d3 7.9.0 と supabase-js 2.120.1 を `frontend/vendor/` に置き、外の配信元（jsDelivr）からは読み込まない。新しすぎる版は避け、公開から1週間以上たった版を使う。更新の手順は `frontend/vendor/README.md`。外から読み込むのは Google Fonts（文字の形だけで、プログラムは動かない）と Supabase だけ。
+
+## 12/23 Supabase の作成
+
+- 地域は Tokyo。作成時の「Grant API access to new tables automatically」はオフ、「Enable RLS on new tables automatically」はオン。表の権限は schema.sql の最後で明記（ログインした人だけ）。
+- メールの確認をオンにするため、プロフィールと設定の行は、登録と同時にデータベースのトリガー（handle_new_user）で作る。パスワードは12文字以上。

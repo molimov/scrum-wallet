@@ -174,6 +174,9 @@ function check(error, what) {
   const m = String(error.message || error);
   const map = [
     [/Invalid login credentials/i, 'メールアドレスかパスワードが違います。'],
+    [/Email not confirmed/i, 'メールの確認がまだです。届いたメールのリンクを開いてから、ログインしてください。'],
+    [/Signups not allowed|signup.*disabled/i, '新しい登録は締め切っています。'],
+    [/Password should be|weak.?password/i, 'パスワードが弱すぎます。12文字以上で、推測されにくいものにしてください。'],
     [/violates row-level security/i, 'この操作は許可されていません。'],
     [/relation .* does not exist|Could not find the table/i, 'Supabase にテーブルがありません。supabase/schema.sql を実行してください。'],
     [/Failed to fetch|NetworkError/i, '通信に失敗しました。電波を確認してください。'],
@@ -300,9 +303,11 @@ store.endPartner = async function () {
 /* ---------- ログイン（本番のみ） ---------- */
 store.signIn = async (email, password) => { const c = await sb(); const { error } = await c.auth.signInWithPassword({ email, password }); check(error, 'ログイン'); };
 store.signUp = async (email, password, display_name) => {
-  const c = await sb(); const { data, error } = await c.auth.signUp({ email, password }); check(error, '登録');
-  const ins = await c.from('profiles').insert({ id: data.user.id, display_name }); check(ins.error, 'プロフィールの作成');
-  await c.from('settings').insert({ user_id: data.user.id });
+  // プロフィールと設定は、データベースが登録と同時に作る（supabase/schema.sql の handle_new_user）
+  const c = await sb();
+  const { data, error } = await c.auth.signUp({ email, password, options: { data: { display_name }, emailRedirectTo: location.origin + location.pathname } });
+  check(error, '登録');
+  return { needsConfirm: !data.session };   // メールの確認がオンなら、確認してからログインする
 };
 store.signOut = async function () { if (this.mode !== 'demo') { const c = await sb(); await c.auth.signOut(); } vault.lock(); this.me = null; };
 
