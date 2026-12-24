@@ -372,3 +372,10 @@ dialog.game canvas{ width:100%; aspect-ratio:360/480; max-height:68vh; display:b
 .ntf-up > div:last-child{ border-bottom:0; }
 .ntf-up small{ grid-column:2; color:var(--sub); font-size:11.5px; }
 .num-hint{ display:block; color:var(--inkan); font-size:12px; margin-top:4px; }
+
+/* 設定の保存バー（変更があるときだけ、下に出る） */
+.savebar{ position:sticky; bottom:calc(var(--nav-h) + 10px + env(safe-area-inset-bottom)); z-index:20; margin:16px 12px 0; display:flex; align-items:center; gap:4px; background:#fff; border:1.5px solid var(--ink); border-radius:var(--r-md, 16px); padding:8px 8px 8px 14px; box-shadow:0 8px 24px -10px rgba(31,42,68,.45); font-size:14px; }
+.savebar[hidden]{ display:none; }
+.savebar > span{ flex:1; display:flex; align-items:center; gap:6px; }
+.savebar.done{ border-color:var(--green, #0B6E4F); color:var(--green, #0B6E4F); font-weight:600; }
+@media (min-width:900px){ .savebar{ bottom:16px; } }

@@ -20,18 +20,48 @@ const iconPicker = cur => `<div class="iconpick" role="radiogroup" aria-label="�
 
 export default function settings(root) {
   if (store.mode === 'live' && !store.me) { drawConnect(root); return; }
+  // 設定は「保存」を押すまで送らない。画面の中では store.settings を下書きとして書きかえ、saved と比べて変更があるかを出す
+  let saved = structuredClone(store.settings);
+  const dirty = () => JSON.stringify(store.settings) !== JSON.stringify(saved);
+  const stage = (patch, redraw = true) => { Object.assign(store.settings, patch); redraw ? draw() : bar(); };
+  const save = async () => {
+    try { await store.saveSettings({}); saved = structuredClone(store.settings); bar(true); }   // 保存バーが「保存しました」に変わる（通知は重なるので出さない）
+    catch (e) { snack(e.message); }
+  };
+  const discard = () => { store.settings = structuredClone(saved); draw(); snack('変更を取り消しました。'); };
+  const bar = (justSaved = false) => {
+    const el = root.querySelector('#saveBar'); if (!el) return;
+    const d = dirty();
+    el.hidden = !d && !justSaved;
+    el.classList.toggle('done', !d && justSaved);
+    el.innerHTML = d
+      ? `<span>まだ保存していません</span><button class="btn text" id="sbUndo">取り消す</button><button class="btn" id="sbSave">保存</button>`
+      : `<span>${icon('check_circle')}保存しました</span>`;
+    el.querySelector('#sbSave')?.addEventListener('click', save);
+    el.querySelector('#sbUndo')?.addEventListener('click', discard);
+    if (!d && justSaved) { clearTimeout(bar.t); bar.t = setTimeout(() => { if (!dirty()) el.hidden = true; }, 2500); }
+  };
   const draw = () => {
     const bal = balances();
-    const groups = institutions();
     const D = store.data, S = store.settings;
+    // 銀行口座とカードは金融機関ごとに、現金・電子マネー・交通系ICは別の欄に並べる
+    const groups = institutions().map(g => ({ ...g, accounts: g.accounts.filter(a => a.kind === 'bank') })).filter(g => g.accounts.length || g.cards.length);
+    const banks = D.accounts.filter(a => !a.archived && a.kind === 'bank');
+    const wallets = D.accounts.filter(a => !a.archived && a.kind !== 'bank');
     root.innerHTML = `
       <h2 class="h2">口座とカード<small>番号は入れません</small></h2>
       ${groups.map(g => `<div class="card">
         <div class="row"><b>${esc(g.name)}</b></div>
         ${g.accounts.map(a => `<div class="list-item"><i class="dot" style="--c:${a.color}"></i><div class="grow">${esc(a.name)}<small>${KIND_LABEL[a.kind]}・いまの残高 ${yen(bal.get(a.id) || 0)}</small></div><button class="btn text" data-acc="${a.id}">編集</button></div>`).join('')}
         ${g.cards.map(c => `<div class="list-item"><span class="material-symbols-rounded" style="color:${c.color};font-size:20px">credit_card</span><div class="grow">${esc(c.name)}<small>${KIND_LABEL[c.kind]}・${c.kind === 'credit' ? `${c.closing_day ? c.closing_day + '日' : '月末'}締め・${c.pay_month_offset === 2 ? '翌々月' : '翌月'}${c.pay_day}日に` : '使った日に'} ${esc(byId('accounts', c.account_id)?.name || '')} から</small></div><button class="btn text" data-card="${c.id}">編集</button></div>`).join('')}
-      </div>`).join('') || '<div class="card empty">まだ口座がありません。まず口座を追加してください。</div>'}
-      <div class="pad row" style="justify-content:flex-start;gap:8px;margin-top:10px"><button class="btn tonal" id="addAcc">${icon('add')}口座</button><button class="btn tonal" id="addCard" ${D.accounts.length ? '' : 'disabled'}>${icon('add')}カード</button></div>
+      </div>`).join('') || '<div class="card empty">まだ口座がありません。まず銀行口座を追加してください。</div>'}
+      <div class="pad row" style="justify-content:flex-start;gap:8px;margin-top:10px"><button class="btn tonal" id="addAcc">${icon('add')}銀行口座</button><button class="btn tonal" id="addCard" ${banks.length ? '' : 'disabled'}>${icon('add')}カード</button></div>
+
+      <h2 class="h2">現金・電子マネー・交通系IC<small>手元で使うお金</small></h2>
+      <div class="card">
+        ${wallets.map(a => `<div class="list-item"><span class="material-symbols-rounded" style="color:${a.color};font-size:20px">${WALLET_ICON[a.kind]}</span><div class="grow">${esc(a.name)}<small>${KIND_LABEL[a.kind]}・いまの残高 ${yen(bal.get(a.id) || 0)}</small></div><button class="btn text" data-acc="${a.id}">編集</button></div>`).join('') || '<p class="muted">まだありません。財布の現金や、PayPay・Suica などの残高を登録できます。</p>'}
+        <div class="chips" style="margin-top:10px">${Object.entries(WALLET_KINDS).map(([k, w]) => `<button class="chip" data-addw="${k}">${icon('add')}${w.label}</button>`).join('')}</div>
+      </div>
 
       <h2 class="h2">真のお金<small>口座残高の合計から引くもの</small></h2>
       <div class="card">
@@ -83,12 +113,15 @@ export default function settings(root) {
         <button class="btn tonal" id="pkAdd">この端末のパスキーを追加</button>
         <p class="muted">スマホとパソコンなど、使う端末ごとに追加すると、次から指紋や顔でログインできます。</p>`}
       </div>`;
+    root.insertAdjacentHTML('beforeend', '<div class="savebar" id="saveBar" role="status" hidden></div>');
     bind();
-    notifyCard(root.querySelector('#ntf'));
+    notifyCard(root.querySelector('#ntf'), stage);
+    bar();
   };
 
   const bind = () => {
-    root.querySelector('#addAcc').onclick = () => accSheet();
+    root.querySelector('#addAcc').onclick = () => accSheet(null, 'bank');
+    root.querySelectorAll('[data-addw]').forEach(b => b.onclick = () => accSheet(null, b.dataset.addw));
     root.querySelector('#addCard').onclick = () => cardSheet();
     root.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => accSheet(byId('accounts', b.dataset.acc)));
     root.querySelectorAll('[data-card]').forEach(b => b.onclick = () => cardSheet(byId('cards', b.dataset.card)));
@@ -97,12 +130,12 @@ export default function settings(root) {
     root.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => catSheet(byId('categories', b.dataset.cat)));
     root.querySelectorAll('[data-newcat]').forEach(b => b.onclick = () => catSheet(null, b.dataset.newcat));
     const sv = root.querySelector('#saving');
-    sv.onchange = () => store.saveSettings({ saving_plan: num(sv.value) }).then(() => snack('先取り貯金の額を保存しました。'));
-    root.querySelectorAll('[data-deduct]').forEach(c => c.onchange = () => store.saveSettings({ deduct: { ...store.settings.deduct, [c.dataset.deduct]: c.checked } }));
-    onSeg(root, 'view', v => store.saveSettings({ spend_view: v }));
-    onSeg(root, 'pick', v => store.saveSettings({ pick_mode: v }));
-    root.querySelector('#calAmt').onchange = e => store.saveSettings({ cal_amount: e.target.checked });
-    root.querySelector('#quickT').onchange = e => store.saveSettings({ quick_text: e.target.checked });
+    sv.addEventListener('input', () => stage({ saving_plan: num(sv.value) }, false));
+    root.querySelectorAll('[data-deduct]').forEach(c => c.onchange = () => stage({ deduct: { ...store.settings.deduct, [c.dataset.deduct]: c.checked } }, false));
+    onSeg(root, 'view', v => stage({ spend_view: v }));
+    onSeg(root, 'pick', v => stage({ pick_mode: v }));
+    root.querySelector('#calAmt').onchange = e => stage({ cal_amount: e.target.checked }, false);
+    root.querySelector('#quickT').onchange = e => stage({ quick_text: e.target.checked }, false);
     root.querySelector('#reset')?.addEventListener('click', () => { if (confirm('デモのデータを最初の状態に戻します。よろしいですか？')) { store.resetDemo(); snack('デモのデータを戻しました。'); } });
     root.querySelector('#pkAdd')?.addEventListener('click', async () => { try { await store.registerPasskey(); snack('この端末のパスキーを追加しました。'); } catch (e) { snack(e.message); } });
     root.querySelector('#keys')?.addEventListener('click', async () => (await import('./keys.js')).keySheet());
@@ -112,32 +145,48 @@ export default function settings(root) {
   };
 
   draw();
-  return store.onChange(draw);
+  const off = store.onChange(draw);
+  const warn = e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } };
+  addEventListener('beforeunload', warn);
+  return () => {
+    off(); removeEventListener('beforeunload', warn);
+    if (!dirty()) return;
+    // ほかの画面へ移るとき、保存していない変更があれば聞く
+    if (confirm('設定に保存していない変更があります。保存しますか？\n（「キャンセル」で変更を取り消します）')) save();
+    else store.settings = structuredClone(saved);
+  };
 }
 
-/* ---------- 口座 ---------- */
-function accSheet(a) {
+/* ---------- 口座（銀行）と、現金・電子マネー・交通系IC ---------- */
+const WALLET_KINDS = {
+  cash: { label: '現金', name: '現金', ph: '例: 財布', color: '#B88A3B' },
+  emoney: { label: '電子マネー', name: '', ph: '例: PayPay', color: '#BF0000' },
+  transit: { label: '交通系IC', name: '', ph: '例: Suica', color: '#1A7F4B' },
+};
+const WALLET_ICON = { cash: 'payments', emoney: 'smartphone', transit: 'train' };
+
+function accSheet(a, newKind) {
   const isNew = !a;
-  a = a || { name: '', institution: '', kind: 'bank', color: COLORS[0], opening_balance: 0, opening_date: today() };
-  sheet(isNew ? '口座を追加' : '口座を編集', `
-    ${seg('kind', [['bank', '銀行'], ['cash', '現金'], ['emoney', '電子マネー'], ['transit', '交通系IC']], a.kind)}
-    <label class="field"><span>金融機関名（同じ名前の口座とカードがまとめて表示されます）</span><input class="input" id="inst" value="${esc(a.institution)}" placeholder="例: ゆうちょ銀行" maxlength="30"></label>
-    <label class="field"><span>呼び名</span><input class="input" id="name" value="${esc(a.name)}" placeholder="例: ゆうちょ 通常貯金" maxlength="30"></label>
+  const kind = a?.kind || newKind || 'bank', bank = kind === 'bank', W = WALLET_KINDS[kind];
+  a = a || { name: W?.name || '', institution: '', kind, color: W?.color || COLORS[0], opening_balance: 0, opening_date: today() };
+  const what = bank ? '銀行口座' : W.label;
+  sheet(isNew ? `${what}を追加` : `${what}を編集`, `
+    ${bank ? `<label class="field"><span>金融機関名（同じ名前の口座とカードがまとめて表示されます）</span><input class="input" id="inst" value="${esc(a.institution)}" placeholder="例: ゆうちょ銀行" maxlength="30"></label>` : ''}
+    <label class="field"><span>${bank ? '呼び名' : kind === 'cash' ? '呼び名' : 'サービス名'}</span><input class="input" id="name" value="${esc(a.name)}" placeholder="${bank ? '例: ゆうちょ 通常貯金' : W.ph}" maxlength="30"></label>
     <div class="grid2">
       <label class="field"><span>いまの残高</span><input class="input" id="bal" inputmode="numeric" value="${fmt(a.opening_balance)}"></label>
       <label class="field"><span>その残高の日付</span><input class="input" id="od" type="date" value="${a.opening_date}"></label>
     </div>
     <div class="field"><span>色</span>${swatches(a.color)}</div>
-    <p class="muted">口座番号・支店名は入力しません。</p>
+    <p class="muted">${bank ? '口座番号・支店名は入力しません。' : kind === 'cash' ? '財布に入っている額を入れます。' : 'アプリに出ている残高を入れます。ID や電話番号は入力しません。'}</p>
     <div class="row">${isNew ? '<span></span>' : '<button class="btn danger" id="del">削除</button>'}<button class="btn" id="ok">保存</button></div>`,
   (dlg, close) => {
-    let kind = a.kind; onSeg(dlg, 'kind', v => { kind = v; });
     dlg.querySelector('#ok').onclick = async () => {
-      const row = { kind, institution: dlg.querySelector('#inst').value.trim(), name: dlg.querySelector('#name').value.trim(),
+      const row = { kind, institution: bank ? dlg.querySelector('#inst').value.trim() : '', name: dlg.querySelector('#name').value.trim(),
                     opening_balance: num(dlg.querySelector('#bal').value), opening_date: dlg.querySelector('#od').value || today(),
                     color: dlg.querySelector('input[name=color]:checked')?.value || COLORS[0] };
-      if (!row.name) { snack('呼び名を入力してください。'); return; }
-      try { isNew ? await store.add('accounts', { ...row, sort: 0, archived: false }) : await store.put('accounts', a.id, row); close(); } catch (e) { snack(e.message); }
+      if (!row.name) { snack(bank || kind === 'cash' ? '呼び名を入力してください。' : 'サービス名を入力してください。'); return; }
+      try { isNew ? await store.add('accounts', { ...row, sort: 0, archived: false }) : await store.put('accounts', a.id, row); close(); snack(`${row.name}を保存しました。`); } catch (e) { snack(e.message); }
     };
     dlg.querySelector('#del')?.addEventListener('click', async () => {
       const used = store.data.txs.some(t => [t.account_id, t.to_account_id].includes(a.id)) || store.data.cards.some(c => c.account_id === a.id);
@@ -179,7 +228,7 @@ function cardSheet(c) {
                     closing_day: kind === 'credit' ? +dlg.querySelector('#close').value : null, pay_day: kind === 'credit' ? +dlg.querySelector('#pay').value : null,
                     pay_month_offset: +dlg.querySelector('#off').value, color: dlg.querySelector('input[name=color]:checked')?.value || COLORS[0] };
       if (!row.name || !row.account_id) { snack('呼び名と口座を入力してください。'); return; }
-      try { isNew ? await store.add('cards', { ...row, sort: 0, archived: false }) : await store.put('cards', c.id, row); close(); } catch (e) { snack(e.message); }
+      try { isNew ? await store.add('cards', { ...row, sort: 0, archived: false }) : await store.put('cards', c.id, row); close(); snack(`${row.name}を保存しました。`); } catch (e) { snack(e.message); }
     };
     dlg.querySelector('#del')?.addEventListener('click', async () => {
       try {
@@ -223,7 +272,7 @@ function recSheet(r) {
       const row = { kind, name: dlg.querySelector('#name').value.trim(), amount: num(dlg.querySelector('#amt').value), freq, month: freq === 'yearly' ? +dlg.querySelector('#month').value : null, day: Math.min(31, Math.max(1, num(dlg.querySelector('#day').value))),
                     category_id: dlg.querySelector('#cat').value || null, account_id: t === 'a' ? id : null, card_id: t === 'c' ? id : null, active: true };
       if (!row.name || !row.amount || !id) { snack('名前・金額・払い方を入力してください。'); return; }
-      try { isNew ? await store.add('recurrings', row) : await store.put('recurrings', r.id, row); close(); } catch (e) { snack(e.message); }
+      try { isNew ? await store.add('recurrings', row) : await store.put('recurrings', r.id, row); close(); snack(`${row.name}を保存しました。`); } catch (e) { snack(e.message); }
     };
     dlg.querySelector('#del')?.addEventListener('click', async () => { await store.del('recurrings', r.id); close(); });
   });
@@ -243,7 +292,7 @@ function catSheet(c, kind) {
       const row = { name: dlg.querySelector('#name').value.trim(), color: dlg.querySelector('input[name=color]:checked')?.value || c.color,
                     icon: dlg.querySelector('input[name=icon]:checked')?.value || null };
       if (!row.name) return;
-      isNew ? await store.add('categories', { ...row, kind: c.kind, sort: 99, archived: false }) : await store.put('categories', c.id, row); close();
+      isNew ? await store.add('categories', { ...row, kind: c.kind, sort: 99, archived: false }) : await store.put('categories', c.id, row); close(); snack(`${row.name}を保存しました。`);
     };
     dlg.querySelector('#del')?.addEventListener('click', async () => { await store.put('categories', c.id, { archived: true }); close(); });
   });
@@ -267,7 +316,7 @@ function drawConnect(root) {
 }
 
 /* ---------- 通知（PWA） ---------- */
-async function notifyCard(el) {
+async function notifyCard(el, stage) {
   const P = prefs(), st = await deviceState(), up = plan().slice(0, 5);
   const fmtAt = d => `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:00`;
   const NAME = { short7: '残高不足（1週間前）', short3: '残高不足（3日前）', short1: '残高不足（前日）', short0: '残高不足（当日）', payday: '給料日', card: 'カードの引き落とし', yearly: '年払い', datelow: 'デート予算の残りわずか', forgot: '記入わすれ', monthly: '月のまとめ' };
@@ -289,11 +338,11 @@ async function notifyCard(el) {
     <span class="label">これからの通知${store.mode === 'demo' ? '（デモでは送りません）' : ''}</span>
     <div class="ntf-up">${up.length ? up.map(x => `<div><span class="num">${fmtAt(x.at)}</span><span>${NAME[x.kind] || x.kind}</span><small>${esc(x.why || '')}</small></div>`).join('') : '<p class="muted">いまのところ、ありません。</p>'}</div>`
     : '<p class="muted">残高が足りなくなりそうなときや給料日などに、スマホやパソコンへ知らせます。</p>'}`;
-  el.querySelector('#nUse').onchange = e => store.saveSettings({ notify: { ...(store.settings.notify || {}), on: e.target.checked } });
-  onSeg(el, 'nLv', v => store.saveSettings({ notify: { ...(store.settings.notify || {}), level: v, kinds: {} } }));
-  el.querySelectorAll('[data-nk]').forEach(c => c.onchange = () => store.saveSettings({ notify: { ...(store.settings.notify || {}), level: 'custom', kinds: { ...prefs().kinds, [c.dataset.nk]: c.checked } } }));
-  el.querySelector('#nOn')?.addEventListener('click', async () => { try { await subscribe(); snack('この端末で通知を受け取ります。'); notifyCard(el); } catch (e) { snack(e.message); } });
-  el.querySelector('#nOff')?.addEventListener('click', async () => { await unsubscribe(); snack('この端末では受け取りません。'); notifyCard(el); });
+  el.querySelector('#nUse').onchange = e => stage({ notify: { ...(store.settings.notify || {}), on: e.target.checked } });
+  onSeg(el, 'nLv', v => stage({ notify: { ...(store.settings.notify || {}), level: v, kinds: {} } }));
+  el.querySelectorAll('[data-nk]').forEach(c => c.onchange = () => stage({ notify: { ...(store.settings.notify || {}), level: 'custom', kinds: { ...prefs().kinds, [c.dataset.nk]: c.checked } } }));
+  el.querySelector('#nOn')?.addEventListener('click', async () => { try { await subscribe(); snack('この端末で通知を受け取ります。'); notifyCard(el, stage); } catch (e) { snack(e.message); } });
+  el.querySelector('#nOff')?.addEventListener('click', async () => { await unsubscribe(); snack('この端末では受け取りません。'); notifyCard(el, stage); });
   el.querySelector('#nTest')?.addEventListener('click', () => testLocal().catch(e => snack(e.message)));
 }
 
