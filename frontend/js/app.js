@@ -9,6 +9,7 @@ import pairView from './views/pair.js';
 import settingsView from './views/settings.js';
 import loginView from './views/login.js';
 import { registerSW, startSync } from './push.js';
+import './recur.js';   // 繰り返しの支出を予定にする
 
 const ROUTES = {
   add:      { title: '記入', view: addView },

@@ -272,9 +272,9 @@ function recSheet(r) {
       const row = { kind, name: dlg.querySelector('#name').value.trim(), amount: num(dlg.querySelector('#amt').value), freq, month: freq === 'yearly' ? +dlg.querySelector('#month').value : null, day: Math.min(31, Math.max(1, num(dlg.querySelector('#day').value))),
                     category_id: dlg.querySelector('#cat').value || null, account_id: t === 'a' ? id : null, card_id: t === 'c' ? id : null, active: true };
       if (!row.name || !row.amount || !id) { snack('名前・金額・払い方を入力してください。'); return; }
-      try { isNew ? await store.add('recurrings', row) : await store.put('recurrings', r.id, row); close(); snack(`${row.name}を保存しました。`); } catch (e) { snack(e.message); }
+      try { isNew ? await store.add('recurrings', row) : await store.put('recurrings', r.id, row); close(); snack(`${row.name}を保存しました。`); store._afterLoad?.(); } catch (e) { snack(e.message); }
     };
-    dlg.querySelector('#del')?.addEventListener('click', async () => { await store.del('recurrings', r.id); close(); });
+    dlg.querySelector('#del')?.addEventListener('click', async () => { await store.del('recurrings', r.id); close(); store._afterLoad?.(); });
   });
 }
 

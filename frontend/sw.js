@@ -4,13 +4,13 @@
  * ・Supabase など、お金のデータの通信には一切さわらない（保存もしない）。
  * ・通知の中身は「種類」だけが届く。金額・口座名・メモは通知に載らないので、
  *   通知を運ぶ会社（Apple / Google）にもロック画面にも出ない。文はこの中で組み立てる。 */
-const VERSION = 'v4';
+const VERSION = 'v5';
 const SHELL = `shell-${VERSION}`, ASSET = `asset-${VERSION}`;
 const PRECACHE = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/app.js', './js/store.js', './js/ui.js', './js/money.js', './js/config.js', './js/crypto.js', './js/quick.js', './js/bank.js', './js/push.js',
   './js/views/add.js', './js/views/spend.js', './js/views/ahead.js', './js/views/pair.js', './js/views/settings.js',
-  './js/views/login.js', './js/views/common.js', './js/views/keys.js', './js/fields.js',
+  './js/views/login.js', './js/views/common.js', './js/views/keys.js', './js/fields.js', './js/recur.js',
   './vendor/d3-7.9.0.min.js', './vendor/supabase-js-2.120.1.js',
   './img/icon/icon-192.png', './img/icon/favicon-64.png', './img/icon/mark.svg',
 ];

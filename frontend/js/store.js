@@ -250,6 +250,7 @@ async function sealRow(table, row, current = {}) {
 store.load = async function () {
   if (this.mode === 'demo') demo.load(); else await live.load();
   this.emit();
+  await this._afterLoad?.();      // 繰り返しの支出を予定にする（recur.js）
 };
 store.add = async function (table, row) {
   if (this.mode === 'demo') { const r = { id: uid(), user_id: this.me.id, ...row }; this.data[table].push(r); demo.save(); this.emit(); return r; }

@@ -88,7 +88,7 @@ export const freqLabel = r => r.freq === 'yearly' ? `毎年${r.month}月${r.day}
 export function fixedAhead(asOf = today()) {
   const d = parse(asOf), Y = d.getFullYear(), M = d.getMonth();
   return store.data.recurrings.filter(r => r.active && r.kind === 'spend' && occurs(r, M)).map(r => ({ r, date: dateOf(Y, M, r.day) }))
-    .filter(({ r, date }) => date > asOf && !store.data.txs.some(t => t.recurring_id === r.id && ym(t.date) === ym(asOf)));
+    .filter(({ r, date }) => date > asOf && !store.data.txs.some(t => t.recurring_id === r.id && !t.planned && ym(t.date) === ym(asOf)));   // 予定として作ったものは、まだ数える
 }
 
 /** 真のお金の内訳 */
@@ -119,7 +119,7 @@ export function forecast(until) {
     for (const e of effects(tx)) {
       if (tx.kind === 'move') { if (!tx.planned) push(e.date, e.amt, moveLabel(tx), 'move', e.account, tx); continue; }
       if (tx.planned && e.date <= t) continue;        // 日付を過ぎた予定は、記入し直すまで数えない
-      if (e.credit || tx.planned) push(e.date, e.amt, e.credit ? `${byId('cards', e.card)?.name} 引き落とし` : txLabel(tx), e.credit ? 'card' : 'plan', e.account, tx);
+      if (e.credit || tx.planned) push(e.date, e.amt, e.credit ? `${byId('cards', e.card)?.name} 引き落とし` : txLabel(tx), e.credit ? 'card' : tx.recurring_id ? 'fixed' : 'plan', e.account, tx);
     }
   }
   // 繰り返し（給料・固定費）を月ごとに展開する
@@ -136,7 +136,7 @@ export function forecast(until) {
   return ev.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export const txLabel = tx => tx.memo || byId('categories', tx.category_id)?.name || (tx.kind === 'income' ? '収入' : '支出');
+export const txLabel = tx => tx.memo || (tx.recurring_id && byId('recurrings', tx.recurring_id)?.name) || byId('categories', tx.category_id)?.name || (tx.kind === 'income' ? '収入' : '支出');
 const moveLabel = tx => `${accountName(tx.account_id)} → ${accountName(tx.to_account_id)}`;
 
 /**
