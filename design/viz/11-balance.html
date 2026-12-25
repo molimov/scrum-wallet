@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>残高の見せ方 — SCRUM WALLET</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+  :root{ --ink:#1F2A44; --sub:#5C6679; --line:#DCE1E2; --bg:#F2F4F1; --red:#C23B22; --gold:#B88A3B; --green:#0B6E4F; --sage:#8DA36B; --card:#fff; }
+  *{ box-sizing:border-box; margin:0; }
+  body{ font-family:"Noto Sans JP",system-ui,sans-serif; color:var(--ink); background:var(--bg); padding:28px 20px 60px; line-height:1.55; }
+  .num{ font-family:"IBM Plex Mono",ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+  header{ max-width:1180px; margin:0 auto 22px; }
+  h1{ font-size:22px; }
+  header p{ color:var(--sub); font-size:14px; margin-top:6px; max-width:820px; }
+  .premise{ background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px 16px; margin-top:12px; font-size:13.5px; max-width:820px; }
+  .premise b{ font-weight:700; }
+  .grid{ max-width:1180px; margin:0 auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:22px; align-items:start; }
+  .opt > h2{ font-size:16px; display:flex; gap:8px; align-items:baseline; }
+  .opt > h2 .tag{ font-size:11px; background:var(--ink); color:#fff; border-radius:999px; padding:1px 8px; font-weight:500; }
+  .opt > h2 .rec{ background:var(--gold); }
+  .opt > p.why{ font-size:12.5px; color:var(--sub); margin:4px 0 10px; min-height:3.2em; }
+  .phone{ background:var(--bg); border:1px solid #cfd6d6; border-radius:28px; padding:14px 12px 18px; width:360px; box-shadow:0 10px 30px -18px rgba(31,42,68,.35); }
+  .card{ background:var(--card); border-radius:16px; padding:14px; margin-top:10px; }
+  .lbl{ font-size:12px; color:var(--sub); }
+  .big{ font-size:30px; font-weight:600; letter-spacing:-.5px; }
+  .pm{ display:flex; gap:6px; flex-wrap:wrap; margin-top:2px; }
+  .tabs{ display:flex; gap:4px; background:#E4E8E6; border-radius:999px; padding:3px; }
+  .tabs button{ flex:1; border:0; background:none; border-radius:999px; padding:6px 0; font:inherit; font-size:13px; color:var(--sub); cursor:pointer; }
+  .tabs button[aria-pressed=true]{ background:var(--ink); color:#fff; font-weight:600; }
+  .pros{ font-size:12px; margin-top:10px; display:grid; gap:2px; }
+  .pros span::before{ content:"＋ "; color:var(--green); font-weight:700; }
+  .pros span.c::before{ content:"− "; color:var(--red); }
+  /* A */
+  .wf-row{ display:grid; grid-template-columns:88px 1fr 84px; align-items:center; gap:8px; font-size:12.5px; height:30px; }
+  .wf-row .bar{ position:relative; height:16px; }
+  .wf-row .bar i{ position:absolute; top:0; height:16px; border-radius:3px; }
+  .wf-row .v{ text-align:right; }
+  .wf-row.total{ font-weight:700; border-top:1px solid var(--line); margin-top:4px; padding-top:4px; height:36px; }
+  /* C */
+  .book{ font-size:12.5px; }
+  .book .mh{ display:flex; justify-content:space-between; background:#EEF1EF; border-radius:8px; padding:6px 8px; margin-top:8px; font-weight:700; }
+  .book .r{ display:grid; grid-template-columns:44px 1fr 72px 74px; gap:4px; padding:6px 8px; border-bottom:1px solid #EEF0EE; align-items:center; }
+  .book .r .d{ color:var(--sub); }
+  .book .r .a{ text-align:right; }
+  .book .r .b{ text-align:right; font-weight:600; }
+  .book .r.est .a::after{ content:"見込み"; display:block; font-size:9.5px; color:var(--gold); font-family:"Noto Sans JP"; }
+  .book .r.low .b{ color:var(--red); }
+  .book .head{ color:var(--sub); font-size:11px; border-bottom:1px solid var(--line); }
+  /* D */
+  .mc{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .mc .m{ background:#fff; border-radius:14px; padding:10px 8px; font-size:12px; border:1.5px solid transparent; cursor:pointer; text-align:left; font:inherit; }
+  .mc .m[aria-pressed=true]{ border-color:var(--ink); }
+  .mc .m b{ display:block; font-size:13px; }
+  .mc .m .e{ font-size:16px; font-weight:600; margin-top:4px; }
+  .mc .m .s{ color:var(--sub); font-size:10.5px; }
+  .eqn{ display:grid; grid-template-columns:22px 1fr auto; gap:2px 6px; font-size:14px; align-items:center; }
+  .eqn .op{ color:var(--sub); text-align:center; }
+  .eqn .tot{ font-weight:700; font-size:16px; border-top:1.5px solid var(--ink); padding-top:6px; margin-top:4px; }
+  .low{ color:var(--red); }
+  /* E */
+  .eb{ display:flex; align-items:flex-end; gap:0; height:250px; padding-top:8px; position:relative; }
+  .eb .col{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; position:relative; cursor:pointer; border:0; background:none; font:inherit; padding:0; }
+  .eb .col .amt{ font-size:11.5px; font-weight:600; margin-bottom:4px; white-space:nowrap; }
+  .eb .col .bar{ width:30px; border-radius:6px 6px 0 0; background:var(--ink); transition:opacity .15s; }
+  .eb .col.est .bar{ background:repeating-linear-gradient(135deg,#1F2A44 0 5px,#3A4766 5px 8px); }
+  .eb .col.pay .bar{ background:#8E99AE; }
+  .eb .col.pay.est .bar{ background:repeating-linear-gradient(135deg,#8E99AE 0 5px,#A9B2C3 5px 8px); }
+  .eb .col.inc .bar{ background:var(--green); }
+  .eb .col.inc.est .bar{ background:repeating-linear-gradient(135deg,#0B6E4F 0 5px,#2E8A6B 5px 8px); }
+  .eb .col[aria-pressed=true] .bar{ outline:2.5px solid var(--gold); outline-offset:2px; }
+  .eb .delta{ font-size:10px; font-weight:600; white-space:nowrap; border-radius:999px; padding:0 5px; margin-bottom:2px; }
+  .ebx{ display:flex; border-top:1.5px solid var(--ink); }
+  .ebx span{ flex:1; text-align:center; font-size:10.5px; line-height:1.3; padding-top:5px; color:var(--sub); }
+  .ebx span b{ display:block; color:var(--ink); font-size:11px; }
+  .ebm{ display:flex; font-size:10.5px; color:var(--sub); margin-top:4px; }
+  .ebm span{ text-align:center; border-top:1px solid var(--line); padding-top:2px; margin:0 3px; }
+  .ebd{ margin-top:10px; background:#F6F7F5; border-radius:12px; padding:10px 12px; font-size:12.5px; }
+  .ebd .it{ display:flex; justify-content:space-between; padding:2px 0; }
+  .key{ display:flex; gap:10px; flex-wrap:wrap; font-size:11px; color:var(--sub); margin-top:8px; }
+  .key i{ display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:-1px; margin-right:3px; }
+  /* E2 */
+  .tiles{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .tile{ background:#fff; border-radius:14px; padding:9px 9px 8px; }
+  .tile .lbl{ font-size:10px; line-height:1.3; display:block; min-height:2.6em; }
+  .tile .tv{ font-size:16px; font-weight:700; display:block; margin-top:2px; }
+  .lgd{ display:flex; flex-wrap:wrap; gap:4px 10px; font-size:10.5px; color:var(--sub); margin:0 2px 4px; }
+  .lgd .sw{ display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:-1px; margin-right:4px; }
+  .lgd .sw.hatch{ background:repeating-linear-gradient(135deg,#3D5FA8 0 2px,#fff 2px 4px); }
+  .lgd .ln{ display:inline-block; width:16px; height:2px; background:#B88A3B; vertical-align:3px; margin-right:4px; border-radius:2px; }
+  #E2 .hit{ cursor:pointer; }
+  #E2 .hit:focus{ outline:none; }
+  #E2 .hit:focus-visible rect.bg, #E2 .hit.on rect.bg{ fill:#F1F3F7; }
+  .tip{ position:absolute; z-index:2; background:#1F2A44; color:#fff; border-radius:10px; padding:8px 10px; font-size:11.5px; width:200px; pointer-events:none; box-shadow:0 6px 18px -8px rgba(0,0,0,.4); }
+  .tip .it{ display:flex; justify-content:space-between; gap:8px; }
+  .tip small{ color:#C7CEDC; }
+  .etab{ width:100%; border-collapse:collapse; font-size:11.5px; margin-top:8px; }
+  .etab th{ font-weight:500; color:var(--sub); font-size:10.5px; text-align:right; padding:4px 4px; border-bottom:1px solid var(--line); }
+  .etab th:first-child, .etab td:first-child{ text-align:left; }
+  .etab td{ text-align:right; padding:5px 4px; border-bottom:1px solid #EEF0EE; font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums; }
+  .etab td:first-child{ font-family:"Noto Sans JP"; }
+  .etab tr.est td{ color:#5C6679; }
+  footer{ max-width:1180px; margin:28px auto 0; font-size:12px; color:var(--sub); }
+  footer a{ color:inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>残高の見せ方</h1>
+  <p>「いまある口座のお金（これまでの貯金を含む）から、出ていくお金を引き、入るお金を足すと、いつ・いくら残るか」を一目で分かるようにする案です。数字は試作用の例です（今日を 12/25 とし、家賃はカード払い）。</p>
+  <div class="premise"><b>どの案にも共通する直し</b>：① 見込みは <b>3か月先まで</b>（カードの引き落としは2か月先まで決まっているため）。② カードの引き落としは、押すと <b>中身（家賃・携帯…）</b>が見える。③ 一番上の数字は <b>今の口座残高の合計</b>。<b>真のお金＝給料の前（引き落としがひととおり済んだあと）の残高</b>。</div>
+</header>
+
+<div class="grid">
+
+  <!-- E -->
+  <section class="opt" style="grid-column:1/-1">
+    <h2><span class="tag">E</span>給料日ごとの棒 ＋ 真のお金の線<span class="tag rec">作り直し</span></h2>
+    <p class="why" style="min-height:0">給料日ごとに「給料の前」と「給料後」の2本の棒を並べる。給料の前＝引き落としがひととおり済んだあと＝<b>真のお金</b>。その頂点を金色の線でつなぎ、線の上に「前の月から増えた額」を出す。引き落としが何日かに関係なく、給料日で区切るので、どの人でも同じ読み方になる。</p>
+    <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start">
+    <div class="phone">
+      <div class="tiles">
+        <div class="tile"><span class="lbl">今の口座残高</span><b class="tv" id="Tnow"></b></div>
+        <div class="tile"><span class="lbl">次の給料の前（真のお金）</span><b class="tv" id="Ttrue"></b></div>
+        <div class="tile"><span class="lbl">毎月の増え方（見込み）</span><b class="tv" id="Tup"></b></div>
+      </div>
+      <div class="card" style="padding:12px 10px 10px">
+        <div class="lgd"><span><i class="sw" style="background:#3D5FA8"></i>給料の前（真のお金）</span><span><i class="sw" style="background:#C3CFEA"></i>給料後</span><span><i class="ln"></i>毎月の増え方</span><span><i class="sw hatch"></i>見込み</span></div>
+        <div style="position:relative"><svg id="E2" viewBox="0 0 330 240" width="100%" role="img" aria-label="給料日ごとの口座残高の合計と、真のお金の推移"></svg><div class="tip" id="Etip" hidden></div></div>
+        <table class="etab" id="Etab"></table>
+      </div>
+    </div>
+    <div style="max-width:430px;font-size:13px">
+      <p style="font-weight:700;margin-bottom:6px">読み方</p>
+      <ul style="padding-left:1.2em;display:grid;gap:5px">
+        <li><b>濃い青の棒</b>：給料日の前日の口座残高の合計。カードも固定費もひととおり引かれたあとなので、これが<b>真のお金</b>。</li>
+        <li><b>薄い青の棒</b>：給料が入った直後。</li>
+        <li><b>金色の線</b>：真のお金をつないだもの。右上がりなら貯まっている。線の上の数字が、前の月から増えた（減った）額。</li>
+        <li>今日より先は斜線（見込み）。決まっている収入・固定費・カードの請求から計算。</li>
+        <li>棒を押すと、その間の出入り（どのカードの中に家賃が入っているかなど）が出ます。</li>
+      </ul>
+      <p class="lbl" style="margin-top:10px">グラフの作法：目盛りは1つだけ（棒も線も同じ「円」の目盛り）。2つの目盛りを重ねると読み違えるため、増えた額は線の傾きと数字で見せています。色は色覚の違いでも見分けられる組み合わせを計算で確かめ、下に同じ数字の表も付けました。</p>
+    </div>
+    </div>
+  </section>
+
+  <!-- A -->
+  <section class="opt">
+    <h2><span class="tag">A</span>月の収支ブリッジ</h2>
+    <p class="why">月初の残高から、入るお金と出るお金を順に足し引きして、月末に残る額まで横棒でつなぐ。「どこで減ったか」が分かる。</p>
+    <div class="phone">
+      <div class="tabs" data-tabs="A"></div>
+      <div class="card" id="A"></div>
+      <div class="pros"><span>計算の流れがそのまま見える</span><span>月ごとの「入る・出る」の大きさが比べやすい</span><span class="c">「何日に足りなくなるか」は見えない</span></div>
+    </div>
+  </section>
+
+  <!-- B -->
+  <section class="opt">
+    <h2><span class="tag">B</span>残高の線（3か月）</h2>
+    <p class="why">今日までの残高を実線、先の見込みを点線で1本の線にする。給料で上がり、家賃・カードで下がる。一番少なくなる日に印。</p>
+    <div class="phone">
+      <div class="card">
+        <span class="lbl">口座残高の合計・12/25 時点</span>
+        <div class="big num" id="Bnow"></div>
+        <svg id="B" viewBox="0 0 320 200" width="100%" role="img" aria-label="残高の見込み"></svg>
+        <div id="Bnote" style="font-size:12.5px;margin-top:4px"></div>
+      </div>
+      <div class="pros"><span>「いつ一番少なくなるか」が一目で分かる</span><span>他の予測アプリで一般的な形</span><span class="c">細かい金額は線からは読みにくい（押して見る）</span></div>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section class="opt">
+    <h2><span class="tag">C</span>通帳スタイル</h2>
+    <p class="why">通帳と同じ「日付・内容・出入り・残高」の表。先の予定も同じ表に並べ、1行ごとに残高が更新される。月の区切りに月末の残高。</p>
+    <div class="phone">
+      <div class="card" style="padding:10px 6px"><div class="book" id="C"></div></div>
+      <div class="pros"><span>銀行の通帳と同じで、読み方を覚えなくてよい</span><span>1行ずつの金額が正確に分かる</span><span class="c">全体の流れ（増えている／減っている）はつかみにくい</span></div>
+    </div>
+  </section>
+
+  <!-- D -->
+  <section class="opt">
+    <h2><span class="tag">D</span>月ごとの数字＋通帳</h2>
+    <p class="why">上に3か月分の「月末に残る額」を並べ、押した月の引き算を出す。下は C の通帳。グラフを使わず、数字と表だけで見せる。</p>
+    <div class="phone">
+      <div class="mc" id="Dm"></div>
+      <div class="card" id="Deq"></div>
+      <div class="card" style="padding:10px 6px"><div class="book" id="Dbook"></div></div>
+      <div class="pros"><span>「月末にいくら残るか」がすぐ分かる</span><span>引き算の中身と、1行ずつの明細の両方がある</span><span>一番少ない日も数字で出る</span><span class="c">縦に長くなる（明細は月ごとに畳める）</span></div>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  参考：将来残高を予測するアプリの共通の形（日ごとの残高の線・足りなくなる所の印・月ごとの一番少ない日・予定の一覧）
+  ［<a href="https://apps.apple.com/app/id6747763876">ForeCash</a>］［<a href="https://apps.apple.com/app/id6758778316">Paycheck Pilot</a>］［<a href="https://apps.apple.com/jp/app/id1550416778">予定する家計簿</a>］、
+  入出金予定から 1〜3か月後の口座残高を出す形［<a href="https://biz.moneyforward.com/support/account/guide/report02/re03.html">マネーフォワード クラウド会計</a>］。
+</footer>
+
+<script>
+const yen = v => (v < 0 ? '−' : '') + '¥' + Math.abs(v).toLocaleString('ja-JP');
+const fmt = v => Math.abs(v).toLocaleString('ja-JP');
+const START = 412300;            // 12/25 時点の口座残高の合計
+// 先の動き（今日より後）。est = 見込み、card = カードの中身
+const EV = [
+  { d:'12/26', m:12, t:'三井住友カード', v:-6200, card:['日用品 2,340','外食 1,800','そのほか 2,060'] },
+  { d:'12/27', m:12, t:'楽天カード', v:-88200, card:['家賃 72,000','携帯電話 3,980','食費 12,220'] },
+  { d:'12/28', m:12, t:'火災保険（口座から）', v:-15000 },
+  { d:'1/10',  m:1,  t:'JP BANK カード', v:-4200 },
+  { d:'1/25',  m:1,  t:'給料（目安）', v:280000, est:true },
+  { d:'1/26',  m:1,  t:'三井住友カード', v:-42200, est:true },
+  { d:'1/27',  m:1,  t:'楽天カード', v:-92300, est:true, card:['家賃 72,000','携帯電話 3,980','電気代 6,500（目安）','食費 9,820'] },
+  { d:'2/10',  m:2,  t:'JP BANK カード', v:-3000, est:true },
+  { d:'2/25',  m:2,  t:'給料（目安）', v:280000, est:true },
+  { d:'2/26',  m:2,  t:'三井住友カード', v:-38000, est:true },
+  { d:'2/27',  m:2,  t:'楽天カード', v:-90000, est:true },
+];
+let bal = START; EV.forEach(e => { bal += e.v; e.b = bal; });
+const MONTHS = [12, 1, 2].map(m => {
+  const ev = EV.filter(e => e.m === m), first = m === 12 ? START : EV.filter(e => EV.indexOf(e) < EV.indexOf(ev[0])).at(-1)?.b ?? START;
+  const inc = ev.filter(e => e.v > 0).reduce((s, e) => s + e.v, 0);
+  const card = ev.filter(e => e.v < 0 && e.t.includes('カード')).reduce((s, e) => s - e.v, 0);
+  const other = ev.filter(e => e.v < 0 && !e.t.includes('カード')).reduce((s, e) => s - e.v, 0);
+  const low = ev.reduce((mn, e) => e.b < mn.b ? e : mn, { b: first, d: m === 12 ? '12/25' : `${m}/1` });
+  return { m, ev, first, inc, card, other, end: ev.at(-1)?.b ?? first, low };
+});
+const label = m => `${m}月`;
+
+/* ---------- A ---------- */
+let aSel = 0;
+function drawA() {
+  document.querySelector('[data-tabs=A]').innerHTML = MONTHS.map((x, i) => `<button aria-pressed="${i === aSel}" data-i="${i}">${label(x.m)}</button>`).join('');
+  const M = MONTHS[aSel], max = Math.max(M.first, M.first + M.inc) * 1.05, W = v => (v / max * 100).toFixed(2) + '%';
+  let cur = M.first;
+  const rows = [[aSel === 0 ? '今日の残高' : '月初の残高', 0, M.first, 'var(--ink)', M.first]];
+  if (M.inc) { rows.push(['＋ 入る', cur, M.inc, 'var(--green)', M.inc]); cur += M.inc; }
+  if (M.card) { rows.push(['− カード', cur - M.card, M.card, 'var(--red)', -M.card]); cur -= M.card; }
+  if (M.other) { rows.push(['− 口座から', cur - M.other, M.other, 'var(--gold)', -M.other]); cur -= M.other; }
+  document.getElementById('A').innerHTML = rows.map(([n, s, w, c, v]) => `<div class="wf-row"><span>${n}</span><span class="bar"><i style="left:${W(s)};width:${W(w)};background:${c}"></i></span><span class="v num">${v > 0 && n.startsWith('＋') ? '+' : ''}${n.startsWith('−') ? '−' : ''}${fmt(v)}</span></div>`).join('')
+    + `<div class="wf-row total"><span>月末に残る</span><span class="bar"><i style="left:0;width:${W(M.end)};background:var(--ink);opacity:.85"></i></span><span class="v num">${fmt(M.end)}</span></div>`
+    + `<p class="lbl" style="margin-top:6px">一番少なくなる日：${M.low.d}（${yen(M.low.b)}）</p>`;
+  document.querySelectorAll('[data-tabs=A] button').forEach(b => b.onclick = () => { aSel = +b.dataset.i; drawA(); });
+}
+drawA();
+
+/* ---------- B ---------- */
+(function () {
+  document.getElementById('Bnow').textContent = yen(START);
+  // 過去1か月（例）＋未来。x は日数
+  const dayOf = s => { const [m, d] = s.split('/').map(Number); return m === 12 ? d - 25 : m === 1 ? 6 + d : 37 + d; };
+  const past = [[-30, 268000], [-26, 196000], [-25, 192000], [-16, 186000], [-5, 151000], [0, START]]; // 11/25 給料で +280000 → 412300
+  past.splice(4, 0, [-1, 160000]); past[past.length - 1] = [0, START];
+  const fut = [[0, START], ...EV.map(e => [dayOf(e.d), e.b])];
+  const X0 = -30, X1 = 66, x = v => 28 + (v - X0) / (X1 - X0) * 284;
+  const all = [...past, ...fut].map(p => p[1]), mx = Math.max(...all) * 1.08, y = v => 176 - v / mx * 160;
+  const step = pts => pts.map((p, i) => (i ? `H${x(p[0]).toFixed(1)}V${y(p[1]).toFixed(1)}` : `M${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`)).join('');
+  const low = EV.reduce((m, e) => e.b < m.b ? e : m, EV[0]);
+  const grid = [0, 200000, 400000, 600000].filter(v => v < mx).map(v => `<line x1="28" x2="312" y1="${y(v)}" y2="${y(v)}" stroke="#EEF0EE"/><text x="24" y="${y(v) + 3}" font-size="8" text-anchor="end" fill="#5C6679">${v / 10000}万</text>`).join('');
+  const months = [['12月', -24], ['1月', 7], ['2月', 38]].map(([t, d]) => `<line x1="${x(d)}" x2="${x(d)}" y1="16" y2="176" stroke="#E4E8E6" stroke-dasharray="2 3"/><text x="${x(d) + 3}" y="190" font-size="9" fill="#5C6679">${t}</text>`).join('');
+  document.getElementById('B').innerHTML = `${grid}${months}
+    <path d="${step(past)}" fill="none" stroke="#1F2A44" stroke-width="2.2"/>
+    <path d="${step(fut)}" fill="none" stroke="#1F2A44" stroke-width="2.2" stroke-dasharray="4 3"/>
+    <circle cx="${x(0)}" cy="${y(START)}" r="4" fill="#1F2A44"/><text x="${x(0)}" y="${y(START) - 8}" font-size="9" text-anchor="middle" font-weight="700">今日</text>
+    ${EV.filter(e => e.v > 0).map(e => `<text x="${x(dayOf(e.d))}" y="${y(e.b) - 6}" font-size="8.5" text-anchor="middle" fill="#0B6E4F">▲給料</text>`).join('')}
+    <circle cx="${x(dayOf(low.d))}" cy="${y(low.b)}" r="4.5" fill="#C23B22"/><text x="${x(dayOf(low.d)) + 6}" y="${y(low.b) + 14}" font-size="9" fill="#C23B22" font-weight="700">${low.d} ${(low.b / 10000).toFixed(1)}万</text>`;
+  document.getElementById('Bnote').innerHTML = `<span class="low">●</span> 一番少なくなるのは <b>${low.d}</b>（${yen(low.b)}）。2月末の見込みは <b class="num">${yen(EV.at(-1).b)}</b>。`;
+})();
+
+/* ---------- C / D の通帳 ---------- */
+function book(el, months) {
+  el.innerHTML = `<div class="r head"><span>日付</span><span>内容</span><span class="a">出入り</span><span class="b">残高</span></div>
+    <div class="r"><span class="d">12/25</span><span>今日の残高</span><span class="a"></span><span class="b num">${fmt(START)}</span></div>`
+    + months.map(M => M.ev.map(e => `<div class="r ${e.est ? 'est' : ''} ${e === M.low ? 'low' : ''}"><span class="d">${e.d}</span><span>${e.t}${e.card ? `<br><small style="color:var(--sub)">${e.card.join('・')}</small>` : ''}</span><span class="a num" style="color:${e.v > 0 ? 'var(--green)' : 'inherit'}">${e.v > 0 ? '+' : '−'}${fmt(e.v)}</span><span class="b num">${fmt(e.b)}</span></div>`).join('')
+      + `<div class="mh"><span>${label(M.m)}末に残る</span><span class="num">${yen(M.end)}</span></div>`).join('');
+}
+book(document.getElementById('C'), MONTHS);
+
+/* ---------- D ---------- */
+let dSel = 0;
+function drawD() {
+  document.getElementById('Dm').innerHTML = MONTHS.map((M, i) => `<button class="m" aria-pressed="${i === dSel}" data-i="${i}"><b>${label(M.m)}末</b><div class="e num">${(M.end / 10000).toFixed(1)}万</div><div class="s">${M.end >= M.first ? '▲' : '▼'} ${fmt(M.end - M.first)}</div></button>`).join('');
+  const M = MONTHS[dSel];
+  document.getElementById('Deq').innerHTML = `<span class="lbl">${label(M.m)}の流れ${M.ev.some(e => e.est) ? '（見込みを含む）' : ''}</span>
+    <div class="eqn" style="margin-top:6px">
+      <span class="op"></span><span>${dSel === 0 ? '今日の口座残高' : '月初の口座残高'}</span><span class="num">${fmt(M.first)}</span>
+      ${M.inc ? `<span class="op">＋</span><span>入る（給料など）</span><span class="num" style="color:var(--green)">${fmt(M.inc)}</span>` : ''}
+      <span class="op">−</span><span>カードの引き落とし</span><span class="num">${fmt(M.card)}</span>
+      ${M.other ? `<span class="op">−</span><span>口座から出る</span><span class="num">${fmt(M.other)}</span>` : ''}
+      <span class="op tot">＝</span><span class="tot">${label(M.m)}末に残る</span><span class="num tot">${fmt(M.end)}</span>
+    </div>
+    <p class="lbl" style="margin-top:8px">一番少なくなる日：<b class="${M.low.b < 100000 ? 'low' : ''}">${M.low.d}（${yen(M.low.b)}）</b></p>`;
+  book(document.getElementById('Dbook'), [M]);
+  document.querySelectorAll('#Dm .m').forEach(b => b.onclick = () => { dSel = +b.dataset.i; drawD(); });
+}
+drawD();
+
+/* ---------- E2：給料日ごとの棒 ＋ 真のお金の線 ---------- */
+(function () {
+  const BLUE = '#3D5FA8', LIGHT = '#C3CFEA', GOLD = '#B88A3B', TODAY = '12/25';
+  // 給料日ごとの区切り。before = 給料日の前日の残高（真のお金）、after = 給料直後。ev = 前の給料からこの前日までの出入り
+  const S = [
+    { pay:'11/25', before:115000, after:395000, est:false, ev:[['10/27 楽天カード', -96400], ['11/10 JP BANK カード', -5200], ['11/12 そのほか口座から', -8000]] },
+    { pay:'12/25', before:132300, after:412300, est:false, ev:[['11/26 三井住友カード', -38500], ['11/27 楽天カード', -90200], ['12/10 JP BANK カード', -4000], ['12/12 そのほか口座から', -15000]] },
+    { pay:'1/25', before:298700, after:578700, est:true, ev:[['12/26 三井住友カード', -6200, '日用品・外食など'], ['12/27 楽天カード', -88200, '家賃 72,000・携帯 3,980・食費 12,220'], ['12/28 火災保険（口座から）', -15000], ['1/10 JP BANK カード', -4200]] },
+    { pay:'2/25', before:441200, after:721200, est:true, ev:[['1/26 三井住友カード', -42200], ['1/27 楽天カード', -92300, '家賃 72,000・携帯 3,980・電気代 6,500（目安）など'], ['2/10 JP BANK カード', -3000]] },
+    { pay:'3/25', before:590200, after:870200, est:true, ev:[['2/26 三井住友カード', -38000], ['2/27 楽天カード', -90000, '家賃 72,000・携帯 3,980 など'], ['3/10 JP BANK カード', -3000]] },
+  ];
+  const man = v => (v / 10000).toFixed(1).replace(/\.0$/, '') + '万';
+  const ups = S.slice(1).map((x, i) => x.before - S[i].before);
+  const futureUps = S.map((x, i) => i && x.est && S[i - 1].est ? x.before - S[i - 1].before : null).filter(v => v != null);
+  document.getElementById('Tnow').textContent = yen(START);
+  document.getElementById('Ttrue').textContent = yen(S.find(x => x.est).before);
+  document.getElementById('Tup').textContent = '+' + man(Math.round(futureUps.reduce((a, b) => a + b, 0) / futureUps.length)) + '/月';
+
+  const W = 330, H = 240, L = 34, R = 6, T = 28, B = 214;
+  const max = Math.ceil(Math.max(...S.map(x => x.after)) * 1.1 / 200000) * 200000;
+  const y = v => B - v / max * (B - T);
+  const slot = (W - L - R) / S.length, bw = 16, gap = 2;
+  const cx = i => L + slot * i + slot / 2;
+  const xb = i => cx(i) - bw - gap / 2, xa = i => cx(i) + gap / 2;
+  const bar = (x, v, fill, hatch) => { const h = B - y(v), r = 4; return `<path d="M${x},${B}V${y(v) + r}q0,-${r} ${r},-${r}h${bw - 2 * r}q${r},0 ${r},${r}V${B}Z" fill="${hatch ? `url(#h${fill === BLUE ? 'b' : 'l'})` : fill}"/>`; };
+  let g = `<defs>
+    <pattern id="hb" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#7F96C8"/><rect width="2.5" height="5" fill="${BLUE}"/></pattern>
+    <pattern id="hl" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#E2E8F5"/><rect width="2.5" height="5" fill="${LIGHT}"/></pattern></defs>`;
+  for (let v = 0; v <= max; v += 200000) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? '#EEF0EE' : '#1F2A44'}" stroke-width="1"/><text x="${L - 5}" y="${y(v) + 3}" font-size="9" text-anchor="end" fill="#5C6679" class="num">${v / 10000}万</text>`;
+  S.forEach((x, i) => {
+    g += `<g class="hit" tabindex="0" data-i="${i}" role="button" aria-label="${x.pay} 給料の前 ${yen(x.before)}、給料後 ${yen(x.after)}"><rect class="bg" x="${L + slot * i + 1}" y="${T - 8}" width="${slot - 2}" height="${B - T + 8}" rx="6" fill="transparent"/>
+      ${bar(xb(i), x.before, BLUE, x.est)}${bar(xa(i), x.after, LIGHT, x.est)}</g>
+      <text x="${cx(i)}" y="${B + 13}" font-size="10" text-anchor="middle" fill="#1F2A44" font-weight="600">${x.pay}</text>
+      <text x="${cx(i)}" y="${B + 25}" font-size="8.5" text-anchor="middle" fill="#5C6679">${x.pay === TODAY ? '今日' : ''}</text>`;
+  });
+  // 今日の印
+  const ti = S.findIndex(x => x.pay === TODAY);
+  g += `<text x="${xa(ti) + bw / 2}" y="${y(S[ti].after) - 5}" font-size="9" text-anchor="middle" font-weight="700" fill="#1F2A44">今</text>`;
+  // 真のお金の線（実績は実線、見込みは点線）
+  const pts = S.map((x, i) => [xb(i) + bw / 2, y(x.before)]);
+  for (let i = 1; i < pts.length; i++) {
+    const est = S[i].est && S[i - 1].est || S[i].est;
+    g += `<line x1="${pts[i - 1][0]}" y1="${pts[i - 1][1]}" x2="${pts[i][0]}" y2="${pts[i][1]}" stroke="${GOLD}" stroke-width="2" stroke-linecap="round" ${S[i].est ? 'stroke-dasharray="5 4"' : ''}/>`;
+    const d = ups[i - 1], mx = (pts[i - 1][0] + pts[i][0]) / 2, my = (pts[i - 1][1] + pts[i][1]) / 2 - 9;
+    const t = (d >= 0 ? '+' : '−') + man(Math.abs(d));
+    g += `<rect x="${mx - 20}" y="${my - 9}" width="40" height="13" rx="6.5" fill="#fff" stroke="${GOLD}" stroke-width="1"/><text x="${mx}" y="${my + 1}" font-size="9" text-anchor="middle" font-weight="700" fill="#1F2A44" class="num">${t}</text>`;
+  }
+  pts.forEach(([px, py], i) => { g += `<circle cx="${px}" cy="${py}" r="4" fill="${GOLD}" stroke="#fff" stroke-width="2"/>`; });
+  const svg = document.getElementById('E2'); svg.innerHTML = g;
+
+  // 押す・なぞると中身
+  const tip = document.getElementById('Etip');
+  const show = el => {
+    svg.querySelectorAll('.hit').forEach(h => h.classList.toggle('on', h === el));
+    const i = +el.dataset.i, x = S[i], prev = S[i - 1];
+    tip.innerHTML = `<b>${x.pay} の給料日${x.est ? '（見込み）' : ''}</b>
+      ${prev ? `<div class="it" style="margin-top:4px"><span>前の給料後</span><span class="num">${fmt(prev.after)}</span></div>` : ''}
+      ${x.ev.map(([n, v, c]) => `<div class="it"><span>${n}${c ? `<br><small>${c}</small>` : ''}</span><span class="num">−${fmt(v)}</span></div>`).join('')}
+      <div class="it" style="border-top:1px solid #3A4766;margin-top:4px;padding-top:4px"><span>給料の前（真のお金）</span><b class="num">${fmt(x.before)}</b></div>
+      <div class="it"><span>＋給料${x.est ? '（目安）' : ''}</span><span class="num">${fmt(x.after - x.before)}</span></div>
+      <div class="it"><span>給料後</span><b class="num">${fmt(x.after)}</b></div>`;
+    tip.hidden = false;
+    const box = svg.getBoundingClientRect(), k = box.width / W, left = Math.min(Math.max(cx(i) * k - 100, 0), box.width - 200);
+    tip.style.left = left + 'px'; tip.style.top = (box.height + 4) + 'px';
+  };
+  svg.querySelectorAll('.hit').forEach(h => { h.onmouseenter = h.onfocus = h.onclick = () => show(h); });
+  svg.onmouseleave = () => { tip.hidden = true; svg.querySelectorAll('.hit').forEach(h => h.classList.remove('on')); };
+
+  document.getElementById('Etab').innerHTML = `<tr><th>給料日</th><th>給料の前<br>（真のお金）</th><th>給料後</th><th>前の月から</th></tr>`
+    + S.map((x, i) => `<tr class="${x.est ? 'est' : ''}"><td>${x.pay}${x.est ? ' <small style="color:var(--gold)">見込み</small>' : ''}</td><td>${fmt(x.before)}</td><td>${fmt(x.after)}</td><td>${i ? (ups[i - 1] >= 0 ? '+' : '−') + fmt(ups[i - 1]) : '—'}</td></tr>`).join('');
+})();
+</script>
+</body>
+</html>

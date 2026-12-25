@@ -63,11 +63,14 @@ export default function settings(root) {
         <div class="chips" style="margin-top:10px">${Object.entries(WALLET_KINDS).map(([k, w]) => `<button class="chip" data-addw="${k}">${icon('add')}${w.label}</button>`).join('')}</div>
       </div>
 
-      <h2 class="h2">真のお金<small>口座残高の合計から引くもの</small></h2>
+      <h2 class="h2">真のお金<small>給料の前の残高から引くもの</small></h2>
       <div class="card">
         <label class="field"><span>先取り貯金（毎月の額）</span><input class="input" id="saving" inputmode="numeric" value="${fmt(S.saving_plan)}"></label>
-        <p class="muted" style="margin-top:10px">残高から引くもの</p>
+        <p class="muted" style="margin-top:10px">真のお金は、次の給料日の前日の残高（カードの支払い・固定費が済んだあと）です。そこからさらに引くもの</p>
         ${Object.entries(DEDUCT_LABEL).map(([k, l]) => `<label class="switch">${l}<input type="checkbox" data-deduct="${k}" ${deductOn()[k] ? 'checked' : ''}></label>`).join('')}
+        <p class="muted" style="margin-top:12px">ふだんの買い物として見込むカテゴリ</p>
+        <div class="chips" id="usualCats">${store.data.categories.filter(c => c.kind === 'spend').map(c => `<button type="button" class="chip" data-ucat="${c.id}" aria-pressed="${!S.deduct?.usual_cats || S.deduct.usual_cats.includes(c.id)}"><i class="dot" style="--c:${c.color || '#8A93A0'}"></i>${esc(c.name)}</button>`).join('')}</div>
+        <p class="muted" style="margin-top:6px">選んだカテゴリの、直近3か月の1か月の平均を、これから使う見込みとして残高の見込みから引きます。家賃などの繰り返しと、デート用から使った分は入れません。</p>
       </div>
 
       <h2 class="h2">記入の選び方</h2>
@@ -132,6 +135,13 @@ export default function settings(root) {
     const sv = root.querySelector('#saving');
     sv.addEventListener('input', () => stage({ saving_plan: num(sv.value) }, false));
     root.querySelectorAll('[data-deduct]').forEach(c => c.onchange = () => stage({ deduct: { ...store.settings.deduct, [c.dataset.deduct]: c.checked } }, false));
+    root.querySelectorAll('[data-ucat]').forEach(b => b.onclick = () => {
+      const all = store.data.categories.filter(c => c.kind === 'spend').map(c => c.id);
+      const cur = new Set(store.settings.deduct?.usual_cats || all);
+      cur.has(b.dataset.ucat) ? cur.delete(b.dataset.ucat) : cur.add(b.dataset.ucat);
+      b.setAttribute('aria-pressed', String(cur.has(b.dataset.ucat)));
+      stage({ deduct: { ...store.settings.deduct, usual_cats: all.every(id => cur.has(id)) ? null : [...cur] } }, false);
+    });
     onSeg(root, 'view', v => stage({ spend_view: v }));
     onSeg(root, 'pick', v => stage({ pick_mode: v }));
     root.querySelector('#calAmt').onchange = e => stage({ cal_amount: e.target.checked }, false);

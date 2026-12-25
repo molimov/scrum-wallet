@@ -383,3 +383,41 @@ dialog.game canvas{ width:100%; aspect-ratio:360/480; max-height:68vh; display:b
 .banner.confirm{ flex-direction:column; align-items:stretch; gap:10px; }
 .banner.confirm .cf-amt{ margin:0; }
 .banner.confirm .cf-amt .input{ font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+/* 残高：今・真のお金・毎月の増え方 */
+.tiles3{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:10px 12px 0; }
+.tiles3 .tile{ background:var(--surface); border-radius:var(--r-lg); padding:10px 10px 9px; display:flex; flex-direction:column; min-width:0; }
+.tiles3 .tile span{ font-size:11px; color:var(--sub); line-height:1.3; }
+.tiles3 .tile b{ font-size:17px; font-weight:700; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tiles3 .tile small{ font-size:10px; color:var(--sub); line-height:1.3; margin-top:2px; }
+.tiles3 .tile.gold{ box-shadow:inset 0 0 0 1.5px #B88A3B; }
+/* 給料日ごとの棒と線 */
+.cycard{ padding:12px 10px 10px; }
+.cycard .lgd{ display:flex; flex-wrap:wrap; gap:4px 12px; font-size:11px; color:var(--sub); margin:0 4px 2px; }
+.cycard .lgd .sw{ display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:-1px; margin-right:4px; }
+.cycard .lgd .sw.hatch{ background:repeating-linear-gradient(135deg,#3D5FA8 0 2px,#fff 2px 4px); }
+.cycard .lgd .ln{ display:inline-block; width:16px; height:2px; background:#B88A3B; vertical-align:3px; margin-right:4px; border-radius:2px; }
+.cychart{ display:block; }
+.cychart .cy{ cursor:pointer; outline:none; }
+.cychart .cy .bg{ fill:transparent; }
+.cychart .cy[aria-pressed=true] .bg{ fill:#EEF1F7; }
+.cychart .cy:focus-visible .bg{ fill:#EEF1F7; stroke:#1F2A44; stroke-width:1.5; }
+.cy-note{ font-size:11.5px; margin:2px 4px 0; }
+.cdetail{ margin-top:8px; background:var(--bg); border-radius:var(--r-sm); padding:10px 12px; font-size:13px; }
+.cdetail > b{ display:block; margin-bottom:4px; }
+.cd-r{ display:grid; grid-template-columns:38px 1fr auto; gap:6px; padding:4px 0; align-items:baseline; }
+.cd-r .d{ font-family:var(--mono); font-size:11px; color:var(--sub); }
+.cd-r small{ display:block; font-size:11px; color:var(--sub); }
+.cd-r em{ font-style:normal; font-size:10px; color:#8A6A2A; margin-left:5px; }
+.cd-r .num{ font-family:var(--mono); text-align:right; }
+.cd-r .num.pos{ color:#0B6E4F; }
+.cd-r.sum{ border-top:1px solid var(--line); margin-top:2px; }
+.cd-r.strong{ font-weight:700; }
+.cd-r.gold .num{ color:#1F2A44; box-shadow:inset 0 -3px 0 #E9D9B5; }
+.cytable{ margin-top:8px; font-size:12px; }
+.cytable summary{ cursor:pointer; color:var(--sub); padding:4px; }
+.cytable table{ width:100%; border-collapse:collapse; margin-top:4px; }
+.cytable th{ font-weight:500; color:var(--sub); font-size:10.5px; text-align:right; padding:4px 3px; border-bottom:1px solid var(--line); }
+.cytable td{ text-align:right; padding:5px 3px; border-bottom:1px solid var(--line); font-family:var(--mono); font-size:11.5px; }
+.cytable th:first-child, .cytable td:first-child{ text-align:left; font-family:var(--font); }
+.cytable td em{ font-style:normal; font-size:9.5px; color:#8A6A2A; margin-left:3px; }
+.cytable tr.est td{ color:var(--sub); }
