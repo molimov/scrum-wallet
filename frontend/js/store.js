@@ -12,7 +12,7 @@ import * as vault from './crypto.js';
 import * as fields from './fields.js';
 
 const TABLES = ['accounts', 'cards', 'categories', 'pots', 'pot_moves', 'txs', 'recurrings', 'balance_checks'];
-const DEMO_KEY = 'wallet.demo.v5';
+const DEMO_KEY = 'wallet.demo.v6';
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
 
 export const store = {
@@ -112,9 +112,10 @@ function demoSeed() {
     { id: uid(), user_id: me, kind: 'move', date: d(Math.min(4, D)), amount: 10000, category_id: null, account_id: 'a-yucho', card_id: null, to_account_id: 'a-cash', fee: 220, planned: false, joint: false, pot_id: null, memo: 'ATM で引き出し', recurring_id: null },
   );
   const recurrings = [
-    { id: 'r-salary', user_id: me, kind: 'income', name: '給料', amount: 280000, freq: 'monthly', month: null, day: 25, category_id: 'k-salary', account_id: 'a-smbc', card_id: null, active: true },
-    { id: 'r-bonus', user_id: me, kind: 'income', name: '夏のボーナス', amount: 300000, freq: 'yearly', month: 6, day: 10, category_id: 'k-salary', account_id: 'a-smbc', card_id: null, active: true },
+    { id: 'r-salary', user_id: me, kind: 'income', name: '給料', amount: 280000, freq: 'monthly', month: null, day: 25, category_id: 'k-salary', account_id: 'a-smbc', card_id: null, active: true, variable: true },
+    { id: 'r-bonus', user_id: me, kind: 'income', name: '夏のボーナス', amount: 300000, freq: 'yearly', month: 6, day: 10, category_id: 'k-salary', account_id: 'a-smbc', card_id: null, active: true, variable: true },
     { id: 'r-rent', user_id: me, kind: 'spend', name: '家賃', amount: 72000, freq: 'monthly', month: null, day: 27, category_id: 'k-rent', account_id: 'a-smbc', card_id: null, active: true },
+    { id: 'r-elec', user_id: me, kind: 'spend', name: '電気代', amount: 6500, freq: 'monthly', month: null, day: 20, category_id: 'k-rent', account_id: null, card_id: 'c-rakuten', active: true, variable: true },
     { id: 'r-phone', user_id: me, kind: 'spend', name: '携帯電話', amount: 3980, freq: 'monthly', month: null, day: 26, category_id: 'k-sub', account_id: null, card_id: 'c-rakuten', active: true },
     { id: 'r-prime', user_id: me, kind: 'spend', name: 'Amazonプライム（年会費）', amount: 5900, freq: 'yearly', month: (M + 1) % 12 + 1, day: 12, category_id: 'k-sub', account_id: null, card_id: 'c-rakuten', active: true },
     { id: 'r-insure', user_id: me, kind: 'spend', name: '火災保険（更新）', amount: 15000, freq: 'yearly', month: M + 1, day: 28, category_id: 'k-rent', account_id: 'a-smbc', card_id: null, active: true },

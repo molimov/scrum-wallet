@@ -83,7 +83,7 @@ export default function settings(root) {
 
       <h2 class="h2">繰り返し<small>給料・固定費・サブスク</small></h2>
       <div class="card">
-        ${[...D.recurrings].sort((a, b) => (a.freq === 'yearly') - (b.freq === 'yearly') || a.day - b.day).map(r => `<div class="list-item"><div class="grow">${esc(r.name)}<small>${freqLabel(r)}・${r.kind === 'income' ? '収入' : '支出'}・${esc(r.card_id ? byId('cards', r.card_id)?.name : byId('accounts', r.account_id)?.name || '')}</small></div><span class="num">${fmt(r.amount)}</span><button class="btn text" data-rec="${r.id}">編集</button></div>`).join('') || '<p class="muted">まだありません。</p>'}
+        ${[...D.recurrings].sort((a, b) => (a.freq === 'yearly') - (b.freq === 'yearly') || a.day - b.day).map(r => `<div class="list-item"><div class="grow">${esc(r.name)}<small>${freqLabel(r)}・${r.kind === 'income' ? '収入' : '支出'}${r.variable ? '・額はその日に確認' : ''}・${esc(r.card_id ? byId('cards', r.card_id)?.name : byId('accounts', r.account_id)?.name || '')}</small></div><span class="num">${fmt(r.amount)}</span><button class="btn text" data-rec="${r.id}">編集</button></div>`).join('') || '<p class="muted">まだありません。</p>'}
         <button class="btn tonal" id="addRec" style="margin-top:8px" ${D.accounts.length ? '' : 'disabled'}>${icon('add')}追加</button>
       </div>
 
@@ -221,7 +221,7 @@ function cardSheet(c) {
     <div class="row">${isNew ? '<span></span>' : '<button class="btn danger" id="del">削除</button>'}<button class="btn" id="ok">保存</button></div>`,
   (dlg, close) => {
     let kind = c.kind;
-    onSeg(dlg, 'kind', v => { kind = v; dlg.querySelector('#creditOnly').hidden = v === 'debit'; dlg.querySelector('#accLabel').textContent = v === 'credit' ? '引き落とし口座' : 'お金が減る口座'; });
+    onSeg(dlg, 'kind', v => { kind = v; if (isNew) { variable = v === 'income'; dlg.querySelectorAll('[data-seg=var] [data-v]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === (variable ? 'var' : 'fixed')))); dlg.querySelector('#amtL').textContent = variable ? '金額の目安' : '金額'; dlg.querySelector('#varHelp').textContent = varHelp(variable); } dlg.querySelector('#creditOnly').hidden = v === 'debit'; dlg.querySelector('#accLabel').textContent = v === 'credit' ? '引き落とし口座' : 'お金が減る口座'; });
     dlg.querySelector('#acc').onchange = e => { const inst = dlg.querySelector('#inst'); if (!inst.value) inst.value = byId('accounts', e.target.value)?.institution || ''; };
     dlg.querySelector('#ok').onclick = async () => {
       const row = { kind, institution: dlg.querySelector('#inst').value.trim(), name: dlg.querySelector('#name').value.trim(), account_id: dlg.querySelector('#acc').value,
@@ -241,9 +241,12 @@ function cardSheet(c) {
 }
 
 /* ---------- 繰り返し ---------- */
+const varHelp = v => v
+  ? 'その日になったら、記入タブと通知で今月の額を聞きます。それまでは目安の額で、予定と残高の見込みに入れます。'
+  : 'その日になったら、この額で自動で記入します。';
 function recSheet(r) {
   const isNew = !r;
-  r = r || { kind: 'spend', name: '', amount: '', freq: 'monthly', month: null, day: 27, category_id: null, account_id: null, card_id: null, active: true };
+  r = r || { kind: 'spend', name: '', amount: '', freq: 'monthly', month: null, day: 27, category_id: null, account_id: null, card_id: null, active: true, variable: false };
   const via = r.card_id ? 'c:' + r.card_id : r.account_id ? 'a:' + r.account_id : '';
   const opts = kind => kind === 'income'
     ? store.data.accounts.filter(a => !a.archived).map(a => `<option value="a:${a.id}" ${via === 'a:' + a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')
@@ -253,7 +256,9 @@ function recSheet(r) {
   sheet(isNew ? '繰り返しを追加' : '繰り返しを編集', `
     ${seg('kind', [['spend', '支出（固定費・サブスク）'], ['income', '収入（給料など）']], r.kind)}
     <label class="field"><span>名前</span><input class="input" id="name" value="${esc(r.name)}" maxlength="30" placeholder="例: 家賃"></label>
-    <label class="field"><span>金額</span><input class="input" id="amt" inputmode="numeric" value="${r.amount ? fmt(r.amount) : ''}"></label>
+    <div class="field"><span>金額は</span>${seg('var', [['fixed', '毎月同じ'], ['var', '多少変わる']], r.variable ? 'var' : 'fixed')}</div>
+    <label class="field"><span id="amtL">${r.variable ? '金額の目安' : '金額'}</span><input class="input" id="amt" inputmode="numeric" value="${r.amount ? fmt(r.amount) : ''}"></label>
+    <p class="muted" id="varHelp">${varHelp(r.variable)}</p>
     <div class="field"><span>くり返し</span>${seg('freq', [['monthly', '毎月'], ['yearly', '毎年']], r.freq || 'monthly')}</div>
     <div class="grid2">
       <label class="field" id="monthF" ${r.freq === 'yearly' ? '' : 'hidden'}><span>月</span><select class="input" id="month">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${+r.month === i + 1 ? 'selected' : ''}>${i + 1}月</option>`).join('')}</select></label>
@@ -261,16 +266,17 @@ function recSheet(r) {
     </div>
     <label class="field"><span>カテゴリ</span><select class="input" id="cat">${catOpts(r.kind)}</select></label>
     <label class="field"><span id="viaL">${r.kind === 'income' ? '入金先' : '払い方'}</span><select class="input" id="via">${opts(r.kind)}</select></label>
-    <p class="muted">収入は、その日になると記入タブに「記入しますか」と出ます。毎年のものは、決めた月だけ残高の見込みに入ります。</p>
+    <p class="muted">毎年のものは、決めた月だけ残高の見込みに入ります。</p>
     <div class="row">${isNew ? '<span></span>' : '<button class="btn danger" id="del">削除</button>'}<button class="btn" id="ok">保存</button></div>`,
   (dlg, close) => {
-    let kind = r.kind, freq = r.freq || 'monthly';
+    let kind = r.kind, freq = r.freq || 'monthly', variable = !!r.variable;
+    onSeg(dlg, 'var', v => { variable = v === 'var'; dlg.querySelector('#amtL').textContent = variable ? '金額の目安' : '金額'; dlg.querySelector('#varHelp').textContent = varHelp(variable); });
     onSeg(dlg, 'freq', v => { freq = v; dlg.querySelector('#monthF').hidden = v !== 'yearly'; });
-    onSeg(dlg, 'kind', v => { kind = v; dlg.querySelector('#via').innerHTML = opts(v); dlg.querySelector('#cat').innerHTML = catOpts(v); dlg.querySelector('#viaL').textContent = v === 'income' ? '入金先' : '払い方'; });
+    onSeg(dlg, 'kind', v => { kind = v; if (isNew) { variable = v === 'income'; dlg.querySelectorAll('[data-seg=var] [data-v]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === (variable ? 'var' : 'fixed')))); dlg.querySelector('#amtL').textContent = variable ? '金額の目安' : '金額'; dlg.querySelector('#varHelp').textContent = varHelp(variable); } dlg.querySelector('#via').innerHTML = opts(v); dlg.querySelector('#cat').innerHTML = catOpts(v); dlg.querySelector('#viaL').textContent = v === 'income' ? '入金先' : '払い方'; });
     dlg.querySelector('#ok').onclick = async () => {
       const [t, id] = (dlg.querySelector('#via').value || ':').split(':');
       const row = { kind, name: dlg.querySelector('#name').value.trim(), amount: num(dlg.querySelector('#amt').value), freq, month: freq === 'yearly' ? +dlg.querySelector('#month').value : null, day: Math.min(31, Math.max(1, num(dlg.querySelector('#day').value))),
-                    category_id: dlg.querySelector('#cat').value || null, account_id: t === 'a' ? id : null, card_id: t === 'c' ? id : null, active: true };
+                    category_id: dlg.querySelector('#cat').value || null, account_id: t === 'a' ? id : null, card_id: t === 'c' ? id : null, active: true, variable };
       if (!row.name || !row.amount || !id) { snack('名前・金額・払い方を入力してください。'); return; }
       try { isNew ? await store.add('recurrings', row) : await store.put('recurrings', r.id, row); close(); snack(`${row.name}を保存しました。`); store._afterLoad?.(); } catch (e) { snack(e.message); }
     };

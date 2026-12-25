@@ -1,7 +1,8 @@
 /** add.js — 記入タブ（支出／収入／移動） */
 import { store } from '../store.js';
-import { esc, fmt, yen, today, md, wd, addMonths, seg, onSeg, snack, sheet, icon } from '../ui.js';
-import { institutions, byId, viaOf, paydayDue, tripStatus, KIND_LABEL, catIcon } from '../money.js';
+import { esc, fmt, yen, today, md, wd, addMonths, seg, onSeg, snack, sheet, icon, num } from '../ui.js';
+import { confirmDue } from '../recur.js';
+import { institutions, byId, viaOf, tripStatus, KIND_LABEL, catIcon } from '../money.js';
 import { txRow, txSheet, warnHtml } from './common.js';
 import { parseQuick } from '../quick.js';
 
@@ -39,7 +40,7 @@ export default function add(root) {
   const draw = () => {
     const D = store.data, accounts = D.accounts.filter(a => !a.archived);
     const cats = D.categories.filter(c => !c.archived && c.kind === (f.kind === 'income' ? 'income' : 'spend')).sort((a, b) => a.sort - b.sort);
-    const due = paydayDue();
+    const due = confirmDue();
     const pots = D.pots.filter(p => !p.closed);
     const groups = institutions();
 
@@ -103,9 +104,10 @@ export default function add(root) {
 
     root.innerHTML = `
       ${warnHtml()}
-      ${due.map(({ r, date }) => `<div class="banner" data-payday="${r.id}">
-        <div><b>${md(date)} は${esc(r.name)}の日です。</b><br>${yen(r.amount)} を ${esc(byId('accounts', r.account_id)?.name || '')} に記入しますか？</div>
-        <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn" data-pay="${r.id}">このまま記入</button><button class="btn text" data-payedit="${r.id}">金額を変える</button></div></div>`).join('')}
+      ${due.map(({ tx, r }) => `<div class="banner confirm" data-cf="${tx.id}">
+        <div><b>${md(tx.date)} は${esc(r.name)}の日です。</b><br>今月の${r.kind === 'income' ? '入った' : '請求の'}額を入れてください。目安は ${yen(r.amount)} です。</div>
+        <label class="field cf-amt"><span>今月の額</span><input class="input" inputmode="numeric" data-cfamt="${tx.id}" value="${fmt(tx.amount)}"></label>
+        <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn" data-cfok="${tx.id}">この額で確定</button><button class="btn text" data-cfnone="${tx.id}">今月はなし</button></div></div>`).join('')}
       <div class="pad entry-top">${seg('kind', [['spend', '支出'], ['income', '収入'], ['move', '移動']], f.kind)}
         <label class="datechip" title="日付を変える">${icon('calendar_today')}<span>${f.date === today() ? '今日' : ''} ${md(f.date)}（${wd(f.date)}）</span><input type="date" id="date" value="${f.date}" aria-label="日付"></label>
       </div>
@@ -198,11 +200,21 @@ export default function add(root) {
     const fee = root.querySelector('#fee'); if (fee) fee.oninput = () => { f.fee = fee.value.replace(/[^\d]/g, ''); fee.value = f.fee; };
     root.querySelector('#save').onclick = save;
     root.querySelectorAll('[data-tx]').forEach(r => r.onclick = () => txSheet(r.dataset.tx));
-    root.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => payday(b.dataset.pay));
-    root.querySelectorAll('[data-payedit]').forEach(b => b.onclick = () => {
-      const r = byId('recurrings', b.dataset.payedit);
-      Object.assign(f, { kind: 'income', amount: r.amount, incCat: r.category_id, incAcc: r.account_id, memo: r.name, recurring: r.id, date: today() });
-      draw(); root.querySelector('#amt').focus();
+    // 多少変わる繰り返し（光熱費・給料など）の額を確かめる
+    root.querySelectorAll('[data-cfok]').forEach(b => b.onclick = async () => {
+      const tx = byId('txs', b.dataset.cfok), r = byId('recurrings', tx.recurring_id);
+      const amount = num(root.querySelector(`[data-cfamt="${tx.id}"]`).value);
+      if (!amount) { snack('今月の額を数字で入れてください。'); return; }
+      try {
+        await store.put('txs', tx.id, { amount, planned: false });
+        draw(); snack(`${r.name}を ${yen(amount)} で記入しました。`);
+        if (tx.kind === 'income') askTrips();
+      } catch (e) { snack(e.message); }
+    });
+    root.querySelectorAll('[data-cfnone]').forEach(b => b.onclick = async () => {
+      const tx = byId('txs', b.dataset.cfnone), r = byId('recurrings', tx.recurring_id);
+      if (!confirm(`今月の${r.name}は、なしにしますか？`)) return;
+      try { await store.del('txs', tx.id); draw(); snack(`今月の${r.name}は、なしにしました。`); } catch (e) { snack(e.message); }
     });
   };
 
@@ -233,15 +245,7 @@ export default function add(root) {
     } catch (e) { snack(e.message); }
   }
 
-  async function payday(rid) {
-    const r = byId('recurrings', rid);
-    await store.add('txs', { kind: 'income', date: today(), amount: r.amount, category_id: r.category_id, account_id: r.account_id, card_id: null, to_account_id: null,
-                             fee: 0, planned: false, joint: false, pot_id: null, memo: r.name, recurring_id: r.id });
-    draw(); snack(`${r.name}を記入しました。`);
-    askTrips();
-  }
-
-  /** 給料日の記入のあとに一度だけ、旅行の積み立てを確認する（Q4-A） */
+  /** 給料の額を確かめたあとに一度だけ、旅行の積み立てを確認する（Q4-A） */
   function askTrips() {
     const trips = store.data.pots.filter(p => p.kind === 'trip' && !p.closed).map(p => ({ p, s: tripStatus(p) })).filter(x => x.s.monthly > 0);
     if (!trips.length) return;

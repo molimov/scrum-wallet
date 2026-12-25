@@ -15,7 +15,7 @@ import { getSupabaseConfig } from './config.js';
 /** 通知の種類。lv は どの量で入るか（few 少なめ／mid ふつう／many 多め） */
 export const KINDS = [
   { k: 'short', name: '残高不足', when: '1週間前・3日前 8:00、前日 20:00、当日 7:00', lv: 'few' },
-  { k: 'payday', name: '給料日', when: '当日 8:00', lv: 'few' },
+  { k: 'payday', name: '金額を確かめる日（給料・光熱費など）', when: '当日 8:00', lv: 'few' },
   { k: 'card', name: 'カードの引き落とし', when: '前日 20:00', lv: 'mid' },
   { k: 'yearly', name: '年払い（保険・年会費など）', when: '1週間前 8:00', lv: 'mid' },
   { k: 'datelow', name: 'デート予算の残りわずか', when: '残り2割を切った次の朝 8:00', lv: 'mid' },
@@ -53,8 +53,8 @@ export function plan(now = new Date()) {
   for (const r of store.data.recurrings.filter(r => r.active)) for (const [y, m] of months) {
     if (!occurs(r, ((m % 12) + 12) % 12)) continue;
     const date = dateOf(y, m, r.day);
-    if (store.data.txs.some(x => x.recurring_id === r.id && ym(x.date) === ym(date))) continue;
-    if (P.payday && r.kind === 'income') push('payday', `payday-${r.id}-${date}`, at(date, 8), r.name);
+    if (store.data.txs.some(x => x.recurring_id === r.id && !x.planned && ym(x.date) === ym(date))) continue;   // もう確定したもの
+    if (P.payday && r.variable) push('payday', `payday-${r.id}-${date}`, at(date, 8), r.name);
     if (P.yearly && r.kind === 'spend' && r.freq === 'yearly') push('yearly', `yearly-${r.id}-${date}`, at(addD(date, -7), 8), r.name);
   }
   if (P.card) {

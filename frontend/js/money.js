@@ -88,7 +88,8 @@ export const freqLabel = r => r.freq === 'yearly' ? `毎年${r.month}月${r.day}
 export function fixedAhead(asOf = today()) {
   const d = parse(asOf), Y = d.getFullYear(), M = d.getMonth();
   return store.data.recurrings.filter(r => r.active && r.kind === 'spend' && occurs(r, M)).map(r => ({ r, date: dateOf(Y, M, r.day) }))
-    .filter(({ r, date }) => date > asOf && !store.data.txs.some(t => t.recurring_id === r.id && !t.planned && ym(t.date) === ym(asOf)));   // 予定として作ったものは、まだ数える
+    .filter(({ r, date }) => !store.data.txs.some(t => t.recurring_id === r.id && !t.planned && ym(t.date) === ym(asOf))   // 使ったと記入したものは、もう引かない
+      && (date > asOf || store.data.txs.some(t => t.recurring_id === r.id && t.planned && ym(t.date) === ym(asOf))));      // 額を聞いている途中のものは、まだ引く
 }
 
 /** 真のお金の内訳 */
@@ -119,7 +120,7 @@ export function forecast(until) {
     for (const e of effects(tx)) {
       if (tx.kind === 'move') { if (!tx.planned) push(e.date, e.amt, moveLabel(tx), 'move', e.account, tx); continue; }
       if (tx.planned && e.date <= t) continue;        // 日付を過ぎた予定は、記入し直すまで数えない
-      if (e.credit || tx.planned) push(e.date, e.amt, e.credit ? `${byId('cards', e.card)?.name} 引き落とし` : txLabel(tx), e.credit ? 'card' : tx.recurring_id ? 'fixed' : 'plan', e.account, tx);
+      if (e.credit || tx.planned) push(e.date, e.amt, e.credit ? `${byId('cards', e.card)?.name} 引き落とし` : txLabel(tx), e.credit ? 'card' : tx.recurring_id ? (tx.kind === 'income' ? 'income' : 'fixed') : 'plan', e.account, tx);
     }
   }
   // 繰り返し（給料・固定費）を月ごとに展開する
@@ -232,14 +233,6 @@ export function institutions() {
 export function viaOf(tx) {
   if (tx.card_id) { const c = byId('cards', tx.card_id); return { name: c?.name ?? '（削除済み）', color: c?.color ?? '#5C6679', kind: c?.kind }; }
   const a = byId('accounts', tx.account_id); return { name: a?.name ?? '（削除済み）', color: a?.color ?? '#5C6679', kind: a?.kind };
-}
-
-/** 給料日の確認：繰り返しの収入で、日付が来ているのに今月まだ記入していないもの */
-export function paydayDue(asOf = today()) {
-  const d = parse(asOf);
-  return store.data.recurrings.filter(r => r.active && r.kind === 'income' && occurs(r, d.getMonth()))
-    .map(r => ({ r, date: dateOf(d.getFullYear(), d.getMonth(), r.day) }))
-    .filter(({ r, date }) => date <= asOf && !store.data.txs.some(t => t.recurring_id === r.id && ym(t.date) === ym(asOf)));
 }
 
 /** 旅行の積み立て：二人分の合計と、期日までの毎月の目安 */

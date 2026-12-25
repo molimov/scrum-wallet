@@ -2,7 +2,8 @@
 import { store } from '../store.js';
 import { esc, fmt, yen, sum, today, parse, dateOf, addMonths, md, wd, tint, reduceMotion, icon } from '../ui.js';
 import { warnHtml, reconcileSheet } from './common.js';
-import { trueMoney, institutions, potBalance, fixedAhead, ledger, paydayDue, byId, DEDUCT_LABEL, monthly } from '../money.js';
+import { confirmDue } from '../recur.js';
+import { trueMoney, institutions, potBalance, fixedAhead, ledger, byId, DEDUCT_LABEL, monthly } from '../money.js';
 
 const GOLD = tint('#B88A3B', .45);
 /** 引き算の − の印。帯と同じ見た目（デート用＝ハート、固定費・貯金＝薄い色、カード＝点線の枠） */
@@ -62,7 +63,7 @@ export default function ahead(root) {
     const t = parse(today());
     const from = addMonths(today(), -1);
     const until = dateOf(t.getFullYear(), t.getMonth() + 1, 31);
-    const due = paydayDue();
+    const due = confirmDue();
     const accounts = store.data.accounts.filter(a => !a.archived);
     if (acc && !accounts.some(a => a.id === acc)) acc = null;
     const A = acc && byId('accounts', acc);
@@ -106,7 +107,7 @@ export default function ahead(root) {
 
     root.innerHTML = `
       ${warnHtml()}
-      ${due.map(({ r, date }) => `<a class="banner" href="#/add" style="text-decoration:none"><div><b>${md(date)} は${esc(r.name)}の日です。</b> 記入タブで記入できます。</div></a>`).join('')}
+      ${due.map(({ tx, r }) => `<a class="banner" href="#/add" style="text-decoration:none"><div><b>${md(tx.date)} は${esc(r.name)}の日です。</b> 記入タブで今月の額を入れてください。</div></a>`).join('')}
       <div class="acc-pick" role="group" aria-label="口座を選ぶ">${chip('', '全部')}${accounts.map(a => chip(a.id, a.name, a.color)).join('')}</div>
       <div class="pad" style="padding-top:10px">
         <span class="label">${A ? esc(A.name) + 'の' : ''}真のお金・${md(today())} 時点</span>

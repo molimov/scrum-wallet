@@ -379,3 +379,7 @@ dialog.game canvas{ width:100%; aspect-ratio:360/480; max-height:68vh; display:b
 .savebar > span{ flex:1; display:flex; align-items:center; gap:6px; }
 .savebar.done{ border-color:var(--green, #0B6E4F); color:var(--green, #0B6E4F); font-weight:600; }
 @media (min-width:900px){ .savebar{ bottom:16px; } }
+/* 額を確かめる（多少変わる繰り返し） */
+.banner.confirm{ flex-direction:column; align-items:stretch; gap:10px; }
+.banner.confirm .cf-amt{ margin:0; }
+.banner.confirm .cf-amt .input{ font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
