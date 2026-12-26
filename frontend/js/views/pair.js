@@ -45,7 +45,7 @@ export default function pair(root) {
         const box = root.querySelector('#found');
         if (!p) { box.innerHTML = '<p class="muted">見つかりませんでした。コードを確かめてください。</p>'; return; }
         box.innerHTML = `<div class="row"><span><b>${esc(p.display_name)}</b> さん</span><button class="btn" id="send">お付き合い申請を送る</button></div>`;
-        box.querySelector('#send').onclick = once(async () => { await store.requestPartner(p.id); snack('申請を送りました。'); });
+        box.querySelector('#send').onclick = once(async () => { try { await store.requestPartner(p.id); snack('申請を送りました。'); } catch (e) { snack(e.message); } });
       } catch (e) { snack(e.message); }
     });
   }

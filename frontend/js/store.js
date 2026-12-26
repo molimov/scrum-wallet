@@ -212,8 +212,10 @@ const live = {
     TABLES.forEach((t, i) => { store.data[t] = res[i].data.filter(mine); });
     const st = await c.from('settings').select('*').maybeSingle();
     store.settings = st.data || { saving_plan: 0, deduct: { saving: true, pots: true, card: true, fixed: true }, spend_view: 'both' };
-    const ps = await c.from('partnerships').select('*').maybeSingle();
-    store.partnership = ps.data || null;
+    // 申請は1人1件のはずだが（DB で守る）、万一2件あっても承諾済みを使い、表示を消さない
+    const ps = await c.from('partnerships').select('*').order('created_at');
+    check(ps.error, 'お付き合いの読み込み');
+    store.partnership = ps.data.find(p => p.status === 'accepted') || ps.data[0] || null;
     store.partner = null;
     if (store.partnership?.status === 'accepted') {
       const pid = store.partnership.requester === user.id ? store.partnership.addressee : store.partnership.requester;
@@ -311,7 +313,15 @@ store.findByCode = async function (code) {
 };
 store.requestPartner = async function (otherId) {
   if (this.mode === 'demo') { this.partnership = { id: 'ps', requester: this.me.id, addressee: otherId, status: 'pending' }; demo.save(); this.emit(); return; }
-  const c = await sb(); const { data, error } = await c.from('partnerships').insert({ requester: this.me.id, addressee: otherId }).select().single(); check(error, '申請');
+  const c = await sb(); const { data, error } = await c.from('partnerships').insert({ requester: this.me.id, addressee: otherId }).select().single();
+  if (error && (error.code === '23505' || /partnership_exists/.test(error.message || ''))) {
+    // 相手から先に申請が届いていたら、承諾の画面に案内する（読み直すと「申請が届いています」が出る）
+    await this.load();
+    const ps = this.partnership;
+    if (ps?.status === 'pending' && ps.requester === otherId && ps.addressee === this.me.id) throw new Error('相手から先に申請が届いていました。「承諾する」を押してください。');
+    throw new Error('申請できませんでした。相手はすでに別の申請中か、お付き合い中です。');
+  }
+  check(error, '申請');
   this.partnership = data; this.emit();
 };
 store.acceptPartner = async function () {
