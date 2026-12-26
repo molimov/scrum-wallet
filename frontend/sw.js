@@ -4,7 +4,7 @@
  * ・Supabase など、お金のデータの通信には一切さわらない（保存もしない）。
  * ・通知の中身は「種類」だけが届く。金額・口座名・メモは通知に載らないので、
  *   通知を運ぶ会社（Apple / Google）にもロック画面にも出ない。文はこの中で組み立てる。 */
-const VERSION = 'v7';
+const VERSION = 'v12';
 const SHELL = `shell-${VERSION}`, ASSET = `asset-${VERSION}`;
 const PRECACHE = [
   './', './index.html', './manifest.webmanifest', './css/style.css',

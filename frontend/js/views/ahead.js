@@ -1,58 +1,52 @@
 /** ahead.js — 残高タブ（口座を選ぶ → 今・真のお金・毎月の増え方 → 給料日ごとの棒と線 → 真のお金の内訳 → 口座ごと → 詳細） */
 import { store } from '../store.js';
-import { esc, fmt, yen, sum, today, md, wd, reduceMotion, icon } from '../ui.js';
+import { esc, fmt, yen, sum, today, md, wd, reduceMotion, icon, parse } from '../ui.js';
 import { warnHtml, reconcileSheet } from './common.js';
 import { confirmDue } from '../recur.js';
 import { cycles, trueMoney, institutions, potBalance, ledger, byId, DEDUCT_LABEL, deductOn } from '../money.js';
 
-/* 色はグラフの作法（dataviz スキル）の検査を通したもの：青と金は色覚の違いでも見分けられる。薄い青は凡例と表で補う */
-const BLUE = '#3D5FA8', LIGHT = '#C3CFEA', GOLD = '#B88A3B';
+const INK = '#1F2A44', SUB = '#5C6679', RULE = '#E9ECEA', MOSS = '#4F6B2A';
 const man = v => `${v < 0 ? '−' : ''}${(Math.abs(v) / 10000).toFixed(1).replace(/\.0$/, '')}万`;
 const signed = v => `${v >= 0 ? '+' : '−'}${fmt(Math.abs(v))}`;
+const addDay = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-/** 給料日ごとの棒（給料の前・給料後）と、真のお金の線。目盛りは1つ（円）だけ */
-function chart(list, sel) {
-  const W = 330, L = 34, R = 6, T = 26, B = 206, H = 236;
-  const top = Math.max(...list.map(c => Math.max(c.after, c.before)), 1);
-  const lo = Math.min(0, ...list.map(c => Math.min(c.true, c.before)));
-  const step = [50000, 100000, 200000, 500000, 1000000, 2000000, 5000000].find(s => (top - lo) / s <= 5) || 10000000;
-  const max = Math.ceil(top * 1.08 / step) * step, min = Math.floor(lo / step) * step;
-  const y = v => B - (v - min) / (max - min) * (B - T);
-  const slot = (W - L - R) / list.length, bw = Math.min(16, slot / 2 - 4), gap = 2;
-  const cx = i => L + slot * i + slot / 2, xb = i => cx(i) - bw - gap / 2, xa = i => cx(i) + gap / 2;
-  const bar = (x, v, fill) => {
-    const y0 = y(0), y1 = y(v), r = Math.min(4, Math.abs(y0 - y1));
-    return v >= 0 ? `<path d="M${x},${y0}V${y1 + r}q0,-${r} ${r},-${r}h${bw - 2 * r}q${r},0 ${r},${r}V${y0}Z" fill="${fill}"/>`
-      : `<path d="M${x},${y0}V${y1 - r}q0,${r} ${r},${r}h${bw - 2 * r}q${r},0 ${r},-${r}V${y0}Z" fill="${fill}"/>`;
-  };
-  let g = `<defs>
-    <pattern id="hb" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#7F96C8"/><rect width="2.5" height="5" fill="${BLUE}"/></pattern>
-    <pattern id="hl" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#E2E8F5"/><rect width="2.5" height="5" fill="${LIGHT}"/></pattern></defs>`;
-  for (let v = min; v <= max; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? '#E9ECEA' : '#1F2A44'}"/><text x="${L - 5}" y="${y(v) + 3}" font-size="9" text-anchor="end" fill="#5C6679">${man(v)}</text>`;
-  list.forEach((c, i) => {
-    g += `<g class="cy" tabindex="0" role="button" data-i="${i}" aria-pressed="${i === sel}" aria-label="${md(c.pay)} の給料日。給料の前 ${fmt(c.before)}円、給料後 ${fmt(c.after)}円、真のお金 ${fmt(c.true)}円">
-      <rect class="bg" x="${L + slot * i + 1}" y="${T - 10}" width="${slot - 2}" height="${B - T + 10}" rx="8"/>
-      ${bar(xb(i), c.before, c.est ? 'url(#hb)' : BLUE)}${bar(xa(i), c.after, c.payEst ? 'url(#hl)' : LIGHT)}</g>
-      <text x="${cx(i)}" y="${B + 14}" font-size="10" text-anchor="middle" fill="#1F2A44" font-weight="${i === sel ? 700 : 500}">${md(c.pay)}</text>
-      <text x="${cx(i)}" y="${B + 26}" font-size="8.5" text-anchor="middle" fill="#5C6679">${c.today ? '今日' : !c.est && c.payEst ? '次の給料' : ''}</text>`;
+/** 日ごとの残高を線1本で。今日より先は点線。給料の前の日に点と額（押すと中身）。目盛りが0からでないときは、そう書く */
+function chart(C, sel) {
+  const list = C.list, t = today();
+  const days = [];
+  for (let d = list[0].prev; d <= list.at(-1).prev; d = addDay(d, 1)) days.push({ d, v: Math.round(C.at(d)) });
+  const W = 330, T = 22, B = 150, H = 172, n = days.length;
+  const hi = Math.max(...days.map(x => x.v)), lo = Math.min(...days.map(x => x.v));
+  const step = [10000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000].find(s => (hi - Math.min(0, lo)) / s <= 6) || 10000000;
+  const floor = lo > 0 && lo - step > 0 ? Math.floor((lo - step / 2) / step) * step : Math.min(0, Math.floor(lo / step) * step);
+  const top = Math.ceil(hi / step) * step;
+  const x = i => 6 + i / (n - 1) * (W - 12), y = v => B - (v - floor) / (top - floor || 1) * (B - T);
+  const ti = days.findIndex(p => p.d > t);
+  const path = a => a.map(([i, p], k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+  const all = days.map((p, i) => [i, p]);
+  let g = `<line x1="0" x2="${W}" y1="${B}" y2="${B}" stroke="${INK}"/>`;
+  [top, (top + floor) / 2].forEach(v => { g += `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${RULE}"/><text x="0" y="${y(v) - 3}" font-size="9" fill="${SUB}" paint-order="stroke" stroke="#fff" stroke-width="3">${man(v)}</text>`; });
+  const past = ti < 0 ? all : all.slice(0, ti + 1), fut = ti < 0 ? [] : all.slice(Math.max(0, ti));
+  if (past.length > 1) g += `<path d="${path(past)}" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  if (fut.length > 1) g += `<path d="${path(fut)}" fill="none" stroke="${INK}" stroke-width="1.5" stroke-dasharray="2 3" stroke-linejoin="round"/>`;
+  if (ti > 0) g += `<line x1="${x(ti - 1)}" x2="${x(ti - 1)}" y1="${T - 12}" y2="${B}" stroke="${MOSS}"/><text x="${x(ti - 1) + 4}" y="${T - 4}" font-size="9" font-weight="700" fill="${INK}">今日</text>`;
+  list.forEach((c, k) => {
+    const i = days.findIndex(p => p.d === c.prev); if (i < 0) return;
+    const X = x(i), Y = y(days[i].v), anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
+    g += `<g class="cy" tabindex="0" role="button" data-i="${k}" aria-pressed="${k === sel}" aria-label="${md(c.prev)}（給料の前）の残高 ${fmt(c.before)}円、真のお金 ${fmt(c.true)}円">
+      <circle class="bg" cx="${X}" cy="${Y}" r="14"/>
+      <circle cx="${X}" cy="${Y}" r="${k === sel ? 4 : 3}" fill="${k === sel ? INK : '#fff'}" stroke="${INK}" stroke-width="1.5"/></g>
+      <text x="${X}" y="${Math.min(B - 4, Y + 16)}" font-size="9.5" text-anchor="${anchor}" fill="${INK}" font-weight="${k === sel ? 700 : 500}">${man(days[i].v)}</text>
+      <text x="${X}" y="${B + 14}" font-size="9.5" text-anchor="${anchor}" fill="${k === sel ? INK : SUB}" font-weight="${k === sel ? 700 : 400}">${md(c.prev)}</text>`;
   });
-  const ti = list.findIndex(c => c.today);
-  if (ti >= 0) g += `<text x="${xa(ti) + bw / 2}" y="${y(list[ti].after) - 5}" font-size="9" text-anchor="middle" font-weight="700" fill="#1F2A44">今</text>`;
-  // 真のお金の線（今日より先は点線）と、前の月からの増減
-  const pts = list.map((c, i) => [xb(i) + bw / 2, y(c.true)]);
-  for (let i = 1; i < pts.length; i++) {
-    g += `<line x1="${pts[i - 1][0]}" y1="${pts[i - 1][1]}" x2="${pts[i][0]}" y2="${pts[i][1]}" stroke="${GOLD}" stroke-width="2" stroke-linecap="round" ${list[i].est ? 'stroke-dasharray="5 4"' : ''}/>`;
-    const d = list[i].true - list[i - 1].true, mx = (pts[i - 1][0] + pts[i][0]) / 2, my = Math.max(T + 4, Math.min(pts[i - 1][1], pts[i][1]) - 10);
-    g += `<rect x="${mx - 21}" y="${my - 9}" width="42" height="14" rx="7" fill="#fff" stroke="${GOLD}"/><text x="${mx}" y="${my + 1.5}" font-size="9" text-anchor="middle" font-weight="700" fill="#1F2A44">${d >= 0 ? '+' : ''}${man(d)}</text>`;
-  }
-  pts.forEach(([px, py]) => { g += `<circle cx="${px}" cy="${py}" r="4" fill="${GOLD}" stroke="#fff" stroke-width="2"/>`; });
-  return `<svg class="cychart" viewBox="0 0 ${W} ${H}" width="100%" role="group" aria-label="給料日ごとの残高と真のお金">${g}</svg>`;
+  return `<svg class="cychart" viewBox="0 0 ${W} ${H}" width="100%" role="group" aria-label="日ごとの口座残高">${g}</svg>
+    ${floor > 0 ? `<p class="muted cy-note">目盛りは${man(floor)}円からです。</p>` : ''}`;
 }
 
 /** 選んだ給料日の中身：前の給料後 → 出入り → 給料の前 → 真のお金 → 給料後 */
 function cycleDetail(c, prev, ded) {
   const row = r => `<div class="cd-r ${r.future ? 'est' : ''}"><span class="d">${md(r.date)}</span><span>${esc(r.label)}${r.future ? '<em>見込み</em>' : ''}${r.items?.length > 1 || (r.items?.length === 1 && r.items[0].label !== r.label) ? `<small>${r.items.map(x => `${esc(x.label)} ${fmt(Math.abs(x.amt))}`).join('・')}</small>` : ''}</span><span class="num ${r.amt > 0 ? 'pos' : ''}">${signed(r.amt)}</span></div>`;
-  const dedRows = [['先取り貯金', ded.saving], ['デート用', ded.pots]].filter(x => x[1]);
+  const dedRows = [['給料の後に落ちるカード', c.later], ['先取り貯金', ded.saving], ['デート用', ded.pots]].filter(x => x[1]);
   return `<div class="cdetail">
     <b>${md(c.pay)} の給料日${c.payEst ? '（見込み）' : ''}</b>
     ${prev ? `<div class="cd-r sum"><span></span><span>前の給料後（${md(prev.pay)}）</span><span class="num">${fmt(prev.after)}</span></div>` : ''}
@@ -93,9 +87,12 @@ export default function ahead(root) {
     const P = TM.parts, nx = TM.next;
     const pots = store.data.pots.filter(p => !p.closed && (!acc || p.account_id === acc)).map(p => ({ p, v: Math.max(0, potBalance(p)) })).filter(x => x.v);
     const cardRows = (nx?.rows || []).filter(r => r.kind === 'card' && r.date > today());
+    // 給料の後に落ちるカードの分は、カード・落ちる日ごとにまとめる
+    const laterRows = Object.values(TM.later.reduce((m, x) => { const k = x.card + x.due; (m[k] ||= { name: byId('cards', x.card)?.name || 'カード', due: x.due, amt: 0 }).amt += x.amt; return m; }, {}));
     const fixRows = (nx?.rows || []).filter(r => ['fixed', 'plan'].includes(r.kind) && r.date > today());
     const minus = [
-      { k: 'card', v: P.card, items: cardRows.map(r => [r.label + (r.items.length ? `（${r.items.map(x => x.label).join('・')}）` : ''), r.date, -r.amt, r.future]) },
+      { k: 'card', v: P.card, items: [...cardRows.map(r => [r.label + (r.items.length ? `（${r.items.map(x => x.label).join('・')}）` : ''), r.date, -r.amt, r.future]),
+        ...laterRows.map(r => [`${r.name} 引き落とし（給料の後）`, r.due, r.amt])] },
       { k: 'fixed', v: P.fixed, items: fixRows.map(r => [r.label, r.date, -r.amt]) },
       { k: 'other', v: P.other, items: [] },
       { k: 'usual', v: on.usual ? P.usual : 0, sw: true, items: [] },
@@ -112,14 +109,14 @@ export default function ahead(root) {
 
       <div class="tiles3">
         <div class="tile"><span>${A ? esc(A.name) + 'の残高' : '今の口座残高'}</span><b>${yen(C.now)}</b><small>${md(today())} 時点</small></div>
-        <div class="tile gold"><span>真のお金</span><b>${yen(TM.value)}</b><small>${nx ? `${md(nx.prev)}（給料の前）の見込み` : ''}</small></div>
+        <div class="tile main"><span>真のお金</span><b>${yen(TM.value)}</b><small>${nx ? `${md(nx.prev)}（給料の前）の見込み` : ''}</small></div>
         <div class="tile"><span>毎月の増え方</span><b>${up == null ? '—' : `${up >= 0 ? '+' : '−'}${man(Math.abs(up)).replace('−', '')}`}</b><small>${up == null ? '' : 'このままなら（見込み）'}</small></div>
       </div>
 
       <div class="card cycard">
-        <div class="lgd"><span><i class="sw" style="background:${BLUE}"></i>給料の前</span><span><i class="sw" style="background:${LIGHT}"></i>給料後</span><span><i class="ln"></i>真のお金</span><span><i class="sw hatch"></i>見込み</span></div>
-        ${list.length ? chart(list, sel) : '<div class="empty">口座を登録すると、ここに残高の見込みが出ます。</div>'}
-        <p class="muted cy-note">${C.main ? `${esc(C.main.name)}の日（毎月${C.day}日）で区切っています。` : '毎月の収入が登録されていないので、1日で区切っています。'}棒を押すと中身が出ます。</p>
+        <div class="lgd"><span>日ごとの残高</span><span>実線はこれまで、点線は見込み</span><span>点は給料の前の日</span></div>
+        ${list.length ? chart(C, sel) : '<div class="empty">口座を登録すると、ここに残高の見込みが出ます。</div>'}
+        <p class="muted cy-note">${C.main ? `${esc(C.main.name)}の日（毎月${C.day}日）で区切っています。` : '毎月の収入が登録されていないので、1日で区切っています。'}点を押すと中身が出ます。</p>
         ${list[sel] ? cycleDetail(list[sel], list[sel - 1], C.ded) : ''}
         <details class="cytable"><summary>表で見る</summary>
           <table><tr><th>給料日</th><th>給料の前</th><th>真のお金</th><th>給料後</th><th>前の月から</th></tr>

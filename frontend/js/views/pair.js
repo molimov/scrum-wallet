@@ -1,6 +1,6 @@
 /** pair.js — 共同財布（お付き合い申請 → 旅行の積み立て・普段のデート・これまでの共同の支出） */
 import { store } from '../store.js';
-import { esc, fmt, yen, sum, today, ym, md, wd, seg, onSeg, sheet, snack, icon } from '../ui.js';
+import { esc, fmt, yen, sum, today, ym, md, wd, seg, onSeg, sheet, snack, icon, once } from '../ui.js';
 import { potBalance, tripStatus, byId, accountName } from '../money.js';
 import { txRow, txSheet } from './common.js';
 import { ball, play, picture, SCENES, sceneSrc } from '../bank.js';
@@ -20,7 +20,7 @@ export default function pair(root) {
       <div id="body"></div>
       <div class="pad" style="margin-top:24px"><button class="btn text" id="end">${esc(store.partner.profile.display_name)}さんとの共有をやめる</button></div>`;
     onSeg(root, 'tab', v => { tab = v; draw(); });
-    root.querySelector('#end').onclick = async () => { if (confirm('共有をやめると、お互いの共同財布が見えなくなります。よろしいですか？')) { await store.endPartner(); snack('共有をやめました。'); } };
+    root.querySelector('#end').onclick = once(async () => { if (confirm('共有をやめると、お互いの共同財布が見えなくなります。よろしいですか？')) { await store.endPartner(); snack('共有をやめました。'); } });
     const body = root.querySelector('#body');
     if (tab === 'trip') drawTrip(body);
     if (tab === 'date') drawDate(body);
@@ -39,15 +39,15 @@ export default function pair(root) {
         <button class="btn" id="find">相手を探す</button>
         <div id="found"></div>
       </div>`;
-    root.querySelector('#find').onclick = async () => {
+    root.querySelector('#find').onclick = once(async () => {
       try {
         const p = await store.findByCode(root.querySelector('#code').value);
         const box = root.querySelector('#found');
         if (!p) { box.innerHTML = '<p class="muted">見つかりませんでした。コードを確かめてください。</p>'; return; }
         box.innerHTML = `<div class="row"><span><b>${esc(p.display_name)}</b> さん</span><button class="btn" id="send">お付き合い申請を送る</button></div>`;
-        box.querySelector('#send').onclick = async () => { await store.requestPartner(p.id); snack('申請を送りました。'); };
+        box.querySelector('#send').onclick = once(async () => { await store.requestPartner(p.id); snack('申請を送りました。'); });
       } catch (e) { snack(e.message); }
-    };
+    });
   }
   function drawPending() {
     const ps = store.partnership, mine = ps.requester === store.me.id;
@@ -213,7 +213,7 @@ function potSheet(kind, pot, joinFrom) {
     const pics = () => dlg.querySelectorAll('[data-scene]').forEach(b => { b.setAttribute('aria-checked', b.dataset.scene === scene); b.querySelector('img').src = sceneSrc(b.dataset.scene, dlg.querySelector('#due')?.value); });
     dlg.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { scene = b.dataset.scene; pics(); });
     dlg.querySelector('#due')?.addEventListener('change', pics);
-    dlg.querySelector('#ok').onclick = async () => {
+    dlg.querySelector('#ok').onclick = once(async () => {
       const row = { kind, ...(kind === 'trip' ? { scene } : {}), name: dlg.querySelector('#name').value.trim(), account_id: dlg.querySelector('#acc').value,
                     target: +dlg.querySelector('#target').value.replace(/[^\d]/g, '') || null, due_date: dlg.querySelector('#due')?.value || null };
       if (!row.name || !row.account_id) { snack('名前と口座を入力してください。'); return; }
@@ -226,11 +226,11 @@ function potSheet(kind, pot, joinFrom) {
         } else await store.put('pots', pot.id, row);
         close();
       } catch (e) { snack(e.message); }
-    };
-    dlg.querySelector('#close')?.addEventListener('click', async () => {
+    });
+    dlg.querySelector('#close')?.addEventListener('click', once(async () => {
       if (!confirm('このデート用のお金を終わりにします。残りは口座に戻ります。よろしいですか？')) return;
       await store.put('pots', pot.id, { closed: true }); close(); snack('終わりにしました。');
-    });
+    }));
   });
 }
 
@@ -248,7 +248,7 @@ function moveSheet(pot) {
   (dlg, close) => {
     const val = () => +dlg.querySelector('#amt').value.replace(/[^\d]/g, '');
     dlg.querySelector('#game')?.addEventListener('change', e => store.saveSettings({ bank_game: e.target.checked }));
-    dlg.querySelector('#ok').onclick = async () => {
+    dlg.querySelector('#ok').onclick = once(async () => {
       const v = val(); if (!v) return;
       const game = s && dlg.querySelector('#game').checked;
       close();
@@ -256,7 +256,7 @@ function moveSheet(pot) {
       if (game) { await store.add('pot_moves', { pot_id: pot.id, date: today(), amount: v, note: '' }); await play(v, pot.name); justIn = { id: pot.id, mine: s.mine, hers: s.hers }; store.emit(); }
       else { if (s) justIn = { id: pot.id, mine: s.mine, hers: s.hers }; await store.add('pot_moves', { pot_id: pot.id, date: today(), amount: v, note: '' }); }
       snack(pot.kind === 'trip' ? '積み立てました。' : '予算に足しました。');
-    };
-    dlg.querySelector('#back').onclick = async () => { if (!val()) return; await store.add('pot_moves', { pot_id: pot.id, date: today(), amount: -val(), note: '口座に戻す' }); close(); snack('口座に戻しました。'); };
+    });
+    dlg.querySelector('#back').onclick = once(async () => { if (!val()) return; await store.add('pot_moves', { pot_id: pot.id, date: today(), amount: -val(), note: '口座に戻す' }); close(); snack('口座に戻しました。'); });
   });
 }

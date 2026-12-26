@@ -188,6 +188,7 @@ create table if not exists public.recurrings (
   card_id     uuid references public.cards(id) on delete restrict,
   active      boolean not null default true,
   variable    boolean not null default false,  -- 毎月多少変わる（光熱費・給料など）。その日に額を聞く。false なら日付が来たら自動で記入
+  skips       text[] not null default '{}' check (array_to_string(skips, ',') ~ '^([0-9]{4}-[0-9]{2}(,[0-9]{4}-[0-9]{2})*)?$' and cardinality(skips) <= 24),  -- 「今月はなし」にした月（'YYYY-MM'）。作り直さない
   check (freq = 'monthly' or month is not null)
 );
 

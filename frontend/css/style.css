@@ -1,7 +1,7 @@
 /* SCRUM WALLET — 色は落ち着いた紙の地に藍。書体は SCRUM CUBE / SCRUM FIT と同じ組み合わせ */
 :root{
   --bg:#F2F4F1; --surface:#FFFFFF; --surface-2:#E8ECE6; --ink:#1F2A44; --sub:#5C6679; --line:#DCE1E2;
-  --water:#7FB3C8; --inkan:#C23B22; --me:#1F2A44; --her:#8DA36B; --gold:#B88A3B; --sel:#D3DDE6;
+  --water:#7FB3C8; --inkan:#C23B22; --me:#1F2A44; --her:#8DA36B; --gold:#B88A3B; --sel:#D3DDE6; --moss:#4F6B2A; --moss-bg:#EEF2E6;
   --font:"Roboto","Noto Sans JP",system-ui,sans-serif; --display:"Zen Kaku Gothic New","Noto Sans JP",sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,monospace; --wordmark:"Archivo","Roboto",sans-serif;
   --r-sm:8px; --r-md:12px; --r-lg:16px; --r-xl:28px; --ease:cubic-bezier(.2,.7,.2,1);
@@ -385,11 +385,13 @@ dialog.game canvas{ width:100%; aspect-ratio:360/480; max-height:68vh; display:b
 .banner.confirm .cf-amt .input{ font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
 /* 残高：今・真のお金・毎月の増え方 */
 .tiles3{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:10px 12px 0; }
-.tiles3 .tile{ background:var(--surface); border-radius:var(--r-lg); padding:10px 10px 9px; display:flex; flex-direction:column; min-width:0; }
+.tiles3 .tile{ background:var(--surface); border:0; border-radius:var(--r-lg); padding:10px 10px 9px; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; text-align:left; min-width:0; cursor:default; }
 .tiles3 .tile span{ font-size:11px; color:var(--sub); line-height:1.3; }
 .tiles3 .tile b{ font-size:17px; font-weight:700; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tiles3 .tile small{ font-size:10px; color:var(--sub); line-height:1.3; margin-top:2px; }
-.tiles3 .tile.gold{ box-shadow:inset 0 0 0 1.5px #B88A3B; }
+/* 真のお金：押せる見た目にしない。枠も影もなく、地と数字の色だけで目立たせる（12/26） */
+.tiles3 .tile.main{ background:var(--moss-bg); }
+.tiles3 .tile.main b{ color:var(--moss); font-size:19px; }
 /* 給料日ごとの棒と線 */
 .cycard{ padding:12px 10px 10px; }
 .cycard .lgd{ display:flex; flex-wrap:wrap; gap:4px 12px; font-size:11px; color:var(--sub); margin:0 4px 2px; }
@@ -421,3 +423,27 @@ dialog.game canvas{ width:100%; aspect-ratio:360/480; max-height:68vh; display:b
 .cytable th:first-child, .cytable td:first-child{ text-align:left; font-family:var(--font); }
 .cytable td em{ font-style:normal; font-size:9.5px; color:#8A6A2A; margin-left:3px; }
 .cytable tr.est td{ color:var(--sub); }
+/* 出費：カテゴリの横棒 */
+.cbars{ background:var(--surface); border-radius:var(--r-lg); margin:6px 12px 0; padding:10px 12px 8px; }
+.cb-h{ display:flex; justify-content:space-between; font-size:12.5px; font-weight:700; margin:10px 0 4px; }
+.cb-h:first-child{ margin-top:0; }
+.cb-h .num{ font-weight:600; color:var(--sub); }
+.cb-row{ display:grid; grid-template-columns:minmax(64px,92px) 1fr 74px; gap:8px; align-items:center; width:100%; border:0; background:none; padding:6px 2px; font:inherit; font-size:13px; color:var(--ink); text-align:left; cursor:pointer; border-radius:8px; }
+.cb-row:hover:not([disabled]){ background:var(--bg); }
+.cb-row[disabled]{ cursor:default; }
+.cb-row .nm{ display:flex; align-items:center; gap:6px; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.cb-row .nm i{ width:9px; height:9px; border-radius:50%; flex:none; }
+.cb-row .tr{ display:flex; gap:2px; height:14px; }
+.cb-row .tr b{ display:block; height:14px; border-radius:0 4px 4px 0; min-width:2px; }
+.cb-row .tr b:has(+ b){ border-radius:0; }
+.cb-row .tr b.p{ background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.65) 0 2px,transparent 2px 5px); }
+.cb-row .v{ text-align:right; font-size:13px; }
+.cb-row .v small{ display:block; font-size:10px; color:var(--sub); font-family:var(--font); }
+/* 出費：払い済み／引き落とし待ち／予定 */
+.st3 .s-paid{ background:#3D5FA8; }
+.st3 .s-wait{ background:#B88A3B; }
+.st3 .s-plan{ background:#C3CFEA; }
+.split-bar.st3{ display:flex; gap:2px; height:10px; margin-top:8px; }
+.split-bar.st3 i{ border-radius:3px; }
+.split.st3{ display:flex; flex-wrap:wrap; gap:4px 12px; font-size:12px; color:var(--sub); margin-top:6px; }
+.split.st3 i{ display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:-1px; margin-right:4px; }

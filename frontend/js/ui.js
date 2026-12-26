@@ -59,6 +59,17 @@ export function onSeg(root, name, fn) {
 }
 
 export const icon = (name, extra = '') => `<span class="material-symbols-rounded ${extra}" aria-hidden="true">${name}</span>`;
+/** 押したら終わるまで、そのボタンを押せなくする（二重に保存しない）。0.3秒より長くかかるときだけ「保存中…」と出す
+ *  使い方： btn.onclick = once(async () => { ... }) */
+export const once = (fn, label = '保存中…') => async function (e) {
+  const b = e?.currentTarget;
+  if (!(b instanceof HTMLElement)) return fn.call(this, e);
+  if (b.dataset.busy) return;
+  b.dataset.busy = '1'; b.disabled = true; b.setAttribute('aria-busy', 'true');
+  const html = b.innerHTML, t = setTimeout(() => { if (b.dataset.busy) b.textContent = label; }, 300);
+  try { return await fn.call(this, e); }
+  finally { clearTimeout(t); delete b.dataset.busy; b.disabled = false; b.removeAttribute('aria-busy'); b.innerHTML = html; }
+};
 export const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** 色を白に近づける（予定＝薄い色） */

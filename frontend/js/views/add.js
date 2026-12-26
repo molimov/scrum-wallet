@@ -1,7 +1,8 @@
 /** add.js — 記入タブ（支出／収入／移動） */
-import { store } from '../store.js';
-import { esc, fmt, yen, today, md, wd, addMonths, seg, onSeg, snack, sheet, icon, num } from '../ui.js';
-import { confirmDue } from '../recur.js';
+import { store, uid } from '../store.js';
+import { esc, fmt, yen, today, md, wd, addMonths, seg, onSeg, snack, sheet, icon, num, toAmount, once } from '../ui.js';
+const PENDING = /^[\d０-９]+[.．][\d０-９]*$/;   // 「1.5」のあとに「万」を打つ途中
+import { confirmDue, setSkip } from '../recur.js';
 import { institutions, byId, viaOf, tripStatus, KIND_LABEL, catIcon } from '../money.js';
 import { txRow, txSheet, warnHtml } from './common.js';
 import { parseQuick } from '../quick.js';
@@ -100,7 +101,9 @@ export default function add(root) {
       ? `<div class="autoway" style="--c:${cur.g.color}"><i class="dot"></i><div>${esc(cur.w.name)}<small>${esc(cur.g.name)}・${cur.w.label}${f.auto && curCat ? `・前回の${esc(curCat.name)}と同じ` : ''}</small></div><button type="button" class="btn text" data-change>変える</button></div>`
       : (f.cat ? twoStep() : '<p class="muted">カテゴリを選ぶと、そのカテゴリで前回使った払い方が入ります。</p>');
 
-    const recent = [...D.txs].sort((a, b) => b.date.localeCompare(a.date) || (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 12);
+    // 最近の記入：記入した順（新しいものが上）。繰り返しから自動で作った予定は入れない
+    const recent = D.txs.filter(t => !(t.planned && t.recurring_id))
+      .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '') || b.date.localeCompare(a.date)).slice(0, 12);
 
     root.innerHTML = `
       ${warnHtml()}
@@ -140,7 +143,7 @@ export default function add(root) {
         <label class="field"><span>メモ（任意）</span><input class="input" id="memo" maxlength="60" value="${esc(f.memo)}"></label>
         <button class="btn block" id="save">${icon('check')}記入する</button>
       </div>
-      <h2 class="h2">最近の記入<small>押すと詳細</small></h2>
+      <h2 class="h2">最近の記入<small>記入した順・押すと詳細</small></h2>
       <div class="book">${recent.length ? recent.map(t => txRow(t, true)).join('') : '<div class="empty">まだ記入がありません。</div>'}</div>`;
     bind();
   };
@@ -148,8 +151,14 @@ export default function add(root) {
   const bind = () => {
     onSeg(root, 'kind', v => { f.kind = v; f.planned = false; draw(); });
     const amt = root.querySelector('#amt');
-    amt.oninput = () => { const n = +amt.value.replace(/[^\d]/g, ''); f.amount = n || ''; amt.value = n ? fmt(n) : ''; };
-    root.querySelector('#date').onchange = e => { f.date = e.target.value || today(); if (f.date > today() && f.kind !== 'move') f.planned = true; draw(); };
+    // 欄の文字は ui.js の共通処理（「1.5万」「8万」・全角）に任せ、ここでは読むだけ。「1.5」のように単位を待っている間は未入力とみなす
+    const readAmt = el => PENDING.test(el.value) ? '' : (toAmount(el.value).v || '');
+    amt.oninput = () => { f.amount = readAmt(amt); };
+    // 日付：押したらカレンダーを開く（パソコンの Chrome などは、透明な欄を押しても開かないため）。選んだらすぐ反映
+    const dt = root.querySelector('#date');
+    dt.closest('.datechip').addEventListener('click', e => { e.preventDefault(); try { dt.showPicker(); } catch { dt.focus(); } });
+    const setDate = e => { const v = e.target.value; if (!v || v === f.date) return; f.date = v; f.planned = f.date > today() && f.kind !== 'move'; draw(); };
+    dt.addEventListener('change', setDate); dt.addEventListener('input', setDate);
     root.querySelector('#memo').oninput = e => { f.memo = e.target.value; };
     const tg = (attr, key, redraw = false) => root.querySelectorAll(`[data-${attr}]`).forEach(b => b.onclick = () => { f[key] = b.dataset[attr] || null; if (redraw) draw(); else root.querySelectorAll(`[data-${attr}]`).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     root.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
@@ -197,11 +206,11 @@ export default function add(root) {
       draw();
     };
     root.querySelectorAll('[data-pot]').forEach(b => b.onclick = () => { f.pot = b.dataset.pot || null; draw(); });
-    const fee = root.querySelector('#fee'); if (fee) fee.oninput = () => { f.fee = fee.value.replace(/[^\d]/g, ''); fee.value = f.fee; };
-    root.querySelector('#save').onclick = save;
+    const fee = root.querySelector('#fee'); if (fee) fee.oninput = () => { f.fee = String(readAmt(fee)); };
+    root.querySelector('#save').onclick = once(save);
     root.querySelectorAll('[data-tx]').forEach(r => r.onclick = () => txSheet(r.dataset.tx));
     // 多少変わる繰り返し（光熱費・給料など）の額を確かめる
-    root.querySelectorAll('[data-cfok]').forEach(b => b.onclick = async () => {
+    root.querySelectorAll('[data-cfok]').forEach(b => b.onclick = once(async () => {
       const tx = byId('txs', b.dataset.cfok), r = byId('recurrings', tx.recurring_id);
       const amount = num(root.querySelector(`[data-cfamt="${tx.id}"]`).value);
       if (!amount) { snack('今月の額を数字で入れてください。'); return; }
@@ -210,17 +219,18 @@ export default function add(root) {
         draw(); snack(`${r.name}を ${yen(amount)} で記入しました。`);
         if (tx.kind === 'income') askTrips();
       } catch (e) { snack(e.message); }
-    });
-    root.querySelectorAll('[data-cfnone]').forEach(b => b.onclick = async () => {
+    }));
+    root.querySelectorAll('[data-cfnone]').forEach(b => b.onclick = once(async () => {
       const tx = byId('txs', b.dataset.cfnone), r = byId('recurrings', tx.recurring_id);
       if (!confirm(`今月の${r.name}は、なしにしますか？`)) return;
-      try { await store.del('txs', tx.id); draw(); snack(`今月の${r.name}は、なしにしました。`); } catch (e) { snack(e.message); }
-    });
+      try { await setSkip(r, tx.date.slice(0, 7), true); await store.del('txs', tx.id); draw(); snack(`今月の${r.name}は、なしにしました。`); } catch (e) { snack(e.message); }
+    }));
   };
 
   async function save() {
     if (!f.amount) { snack('金額を入力してください。'); root.querySelector('#amt').focus(); return; }
-    const base = { kind: f.kind, date: f.date, amount: f.amount, memo: f.memo.trim(), planned: f.planned, joint: false, pot_id: null, fee: 0,
+    f.txid ||= uid();   // この記入の番号。保存できるまで同じ番号で送るので、送り直しても1件になる
+    const base = { id: f.txid, kind: f.kind, date: f.date, amount: f.amount, memo: f.memo.trim(), planned: f.planned, joint: false, pot_id: null, fee: 0,
                    category_id: null, account_id: null, card_id: null, to_account_id: null, recurring_id: f.recurring || null };
     if (f.kind === 'spend') {
       if (!f.cat || !f.via) { snack('カテゴリと払い方を選んでください。'); return; }
@@ -238,7 +248,7 @@ export default function add(root) {
     try {
       const row = await store.add('txs', base);
       localStorage.setItem(LAST, JSON.stringify({ spendCat: f.cat, via: f.via, incCat: f.incCat, incAcc: f.incAcc, from: f.from, to: f.to }));
-      Object.assign(f, { quick: '', quickHit: '', amount: '', memo: '', joint: false, pot: null, planned: false, fee: '', recurring: null, date: today(), inst: null, change: false, auto: false, moreCat: false, moreWay: false, incAuto: false, incAccEdit: false, fromInst: null, toInst: null, incAccInst: null });
+      Object.assign(f, { txid: null, quick: '', quickHit: '', amount: '', memo: '', joint: false, pot: null, planned: false, fee: '', recurring: null, date: today(), inst: null, change: false, auto: false, moreCat: false, moreWay: false, incAuto: false, incAccEdit: false, fromInst: null, toInst: null, incAccInst: null });
       draw();
       snack('記入しました。', { label: '取り消す', run: () => store.del('txs', row.id).then(draw) });
       if (base.kind === 'income' && base.recurring_id) askTrips();
@@ -257,10 +267,10 @@ export default function add(root) {
       </div>`).join('') + `<div class="row"><button class="btn text" id="skip">今月はやめる</button><button class="btn" id="ok">積み立てる</button></div>`,
     (dlg, close) => {
       dlg.querySelector('#skip').onclick = close;
-      dlg.querySelector('#ok').onclick = async () => {
+      dlg.querySelector('#ok').onclick = once(async () => {
         for (const i of dlg.querySelectorAll('[data-trip]')) { const n = +i.value.replace(/[^\d]/g, ''); if (n) await store.add('pot_moves', { pot_id: i.dataset.trip, date: today(), amount: n, note: '給料日の積み立て' }); }
         close(); snack('積み立てました。');
-      };
+      });
     });
   }
 

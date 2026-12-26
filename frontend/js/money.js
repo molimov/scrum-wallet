@@ -137,6 +137,19 @@ function usualEvents(until, account) {
 }
 
 /**
+ * まだ口座から出ていないカードの分（asOf より後に引き落とされるもの）。asOf の日までに使った分だけ。
+ * 真のお金は「使ったら、落ちる日を待たずに自分のお金ではない」と考え、給料の後に落ちる分もここで引く（12/26 決定）
+ */
+export function cardOwed(asOf, account = null) {
+  const until = asOf < today() ? asOf : today(), out = [];
+  for (const tx of store.data.txs) {
+    if (tx.kind !== 'spend' || tx.date > until) continue;
+    for (const e of effects(tx)) if (e.credit && e.date > asOf && (!account || e.account === account)) out.push({ tx, due: e.date, amt: -e.amt, card: e.card });
+  }
+  return out.sort((a, b) => a.due.localeCompare(b.due));
+}
+
+/**
  * 給料日ごとの残高。past 回前から ahead 回先まで。
  * before = 給料日の前日の残高（引き落としがひととおり済んだあと）、after = 給料が入った日の残高。
  * true = before から、選んだもの（先取り貯金・デート用）を引いた「真のお金」。
@@ -165,9 +178,10 @@ export function cycles({ past = 2, ahead = 3, account = null } = {}) {
     const us = sum(usual.filter(e => e.date > from && e.date <= prev), e => e.amt);
     if (us) rows.push({ date: prev, amt: Math.round(us), label: 'ふだんの買い物（見込み）', kind: 'usual', future: true, items: [] });
     const before = Math.round(at(prev)), after = Math.round(at(pay));
-    out.push({ pay, prev, before, after, true: before - ded.saving - ded.pots, est: prev > t, payEst: pay > t, today: pay === t, rows });
+    const later = sum(cardOwed(prev, account), x => x.amt);   // 給料の後に落ちるカードの分
+    out.push({ pay, prev, before, after, later, true: before - ded.saving - ded.pots - later, est: prev > t, payEst: pay > t, today: pay === t, rows });
   }
-  return { list: out, main, day, ded, now };
+  return { list: out, main, day, ded, now, at };   // at(日付) はその日の残高（今日より先は見込み）
 }
 
 /** 真のお金（今）：次の給料日の前日の見込み残高から、選んだものを引いた額。内訳つき */
@@ -175,7 +189,8 @@ export function trueMoney(account = null) {
   const C = cycles({ past: 0, ahead: 1, account }), c = C.list[0];
   const by = k => -sum((c?.rows || []).filter(r => r.date > today() && (Array.isArray(k) ? k.includes(r.kind) : r.kind === k)), r => r.amt);
   return { now: C.now, next: c, value: c ? c.true : C.now, ded: C.ded, main: C.main,
-    parts: { card: by('card'), fixed: by(['fixed', 'plan']), usual: by('usual'), income: -by('income'), other: by(['move', 'fee']) } };
+    later: c ? cardOwed(c.prev, account) : [],
+    parts: { card: by('card') + (c?.later || 0), fixed: by(['fixed', 'plan']), usual: by('usual'), income: -by('income'), other: by(['move', 'fee']) } };
 }
 
 /** 今日から until までの、口座ごとの動き（予測）。account はどの口座が動くか */
@@ -190,7 +205,8 @@ export function forecast(until) {
         if (tx.recurring_id) push(addDays(t, 1), e.amt, txLabel(tx), tx.kind === 'income' ? 'income' : 'fixed', e.account, tx);
         continue;
       }
-      if (e.credit || tx.planned) push(e.date, e.amt, e.credit ? `${byId('cards', e.card)?.name} 引き落とし` : txLabel(tx), e.credit ? 'card' : tx.recurring_id ? (tx.kind === 'income' ? 'income' : 'fixed') : 'plan', e.account, tx);
+      // 先の日付で記入したもの（「明日」の買い物など。予定ではない）も、その日に見込みに入れる
+      if (e.credit || tx.planned || e.date > t) push(e.date, e.amt, e.credit ? `${byId('cards', e.card)?.name} 引き落とし` : txLabel(tx), e.credit ? 'card' : tx.kind === 'income' ? 'income' : tx.recurring_id ? 'fixed' : 'plan', e.account, tx);
     }
   }
   // 繰り返し（給料・固定費）を月ごとに展開する

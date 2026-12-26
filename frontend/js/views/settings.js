@@ -2,8 +2,9 @@
 import { store } from '../store.js';
 import { getSupabaseConfig, setSupabaseConfig } from '../config.js';
 import { KINDS, prefs, plan, deviceState, subscribe, unsubscribe, testLocal } from '../push.js';
-import { esc, fmt, yen, seg, onSeg, sheet, snack, icon, today , num } from '../ui.js';
+import { esc, fmt, yen, seg, onSeg, sheet, snack, icon, today , num, once } from '../ui.js';
 import { institutions, balances, byId, KIND_LABEL, DEDUCT_LABEL, deductOn, catIcon, freqLabel } from '../money.js';
+import { setSkip } from '../recur.js';
 
 const COLORS = ['#0B6E4F', '#1A7F4B', '#BF0000', '#C23B22', '#F25C54', '#E0A458', '#B88A3B', '#6BA539', '#8DA36B', '#4FA3A5', '#5B8DB8', '#1F4E9C', '#1F2A44', '#9C7BC0', '#C76B8A', '#6C7A89', '#8A93A0', '#A67C52'];
 const swatches = cur => `<div class="swatches" role="radiogroup" aria-label="色">${COLORS.map(c => `<label style="--c:${c}" title="${c}"><input type="radio" name="color" value="${c}" ${c === cur ? 'checked' : ''} aria-label="${c}"></label>`).join('')}</div>`;
@@ -81,12 +82,12 @@ export default function settings(root) {
         <p class="muted">「昨日 スタバ 680 PayPay」のように書くと、日付・金額・カテゴリ・払い方に分けて入れます。読み取りはこの端末の中だけで行います。</p></div>
 
       <h2 class="h2">出費の画面</h2>
-      <div class="pad">${seg('view', [['both', '両方'], ['treemap', 'ツリーマップ'], ['calendar', 'カレンダー']], S.spend_view || 'both')}</div>
+      <div class="pad">${seg('view', [['both', '両方'], ['treemap', 'カテゴリ'], ['calendar', 'カレンダー']], S.spend_view || 'both')}</div>
       <div class="card"><label class="switch">カレンダーに日ごとの金額を出す<input type="checkbox" id="calAmt" ${S.cal_amount !== false ? 'checked' : ''}></label></div>
 
       <h2 class="h2">繰り返し<small>給料・固定費・サブスク</small></h2>
       <div class="card">
-        ${[...D.recurrings].sort((a, b) => (a.freq === 'yearly') - (b.freq === 'yearly') || a.day - b.day).map(r => `<div class="list-item"><div class="grow">${esc(r.name)}<small>${freqLabel(r)}・${r.kind === 'income' ? '収入' : '支出'}${r.variable ? '・額はその日に確認' : ''}・${esc(r.card_id ? byId('cards', r.card_id)?.name : byId('accounts', r.account_id)?.name || '')}</small></div><span class="num">${fmt(r.amount)}</span><button class="btn text" data-rec="${r.id}">編集</button></div>`).join('') || '<p class="muted">まだありません。</p>'}
+        ${[...D.recurrings].sort((a, b) => (a.freq === 'yearly') - (b.freq === 'yearly') || a.day - b.day).map(r => `<div class="list-item"><div class="grow">${esc(r.name)}<small>${freqLabel(r)}・${r.kind === 'income' ? '収入' : '支出'}${r.variable ? '・額はその日に確認' : ''}${r.active === false ? '・止めています' : ''}${(r.skips || []).filter(k => k >= today().slice(0, 7)).map(k => `・${+k.slice(5)}月はなし`).join('')}・${esc(r.card_id ? byId('cards', r.card_id)?.name : byId('accounts', r.account_id)?.name || '')}</small></div><span class="num">${fmt(r.amount)}</span><button class="btn text" data-rec="${r.id}">編集</button></div>`).join('') || '<p class="muted">まだありません。</p>'}
         <button class="btn tonal" id="addRec" style="margin-top:8px" ${D.accounts.length ? '' : 'disabled'}>${icon('add')}追加</button>
       </div>
 
@@ -147,10 +148,10 @@ export default function settings(root) {
     root.querySelector('#calAmt').onchange = e => stage({ cal_amount: e.target.checked }, false);
     root.querySelector('#quickT').onchange = e => stage({ quick_text: e.target.checked }, false);
     root.querySelector('#reset')?.addEventListener('click', () => { if (confirm('デモのデータを最初の状態に戻します。よろしいですか？')) { store.resetDemo(); snack('デモのデータを戻しました。'); } });
-    root.querySelector('#pkAdd')?.addEventListener('click', async () => { try { await store.registerPasskey(); snack('この端末のパスキーを追加しました。'); } catch (e) { snack(e.message); } });
+    root.querySelector('#pkAdd')?.addEventListener('click', once(async () => { try { await store.registerPasskey(); snack('この端末のパスキーを追加しました。'); } catch (e) { snack(e.message); } }));
     root.querySelector('#keys')?.addEventListener('click', async () => (await import('./keys.js')).keySheet());
     pairCheck(root.querySelector('#pairCheck'));
-    root.querySelector('#out')?.addEventListener('click', async () => { await store.signOut(); location.hash = '#/login'; });
+    root.querySelector('#out')?.addEventListener('click', once(async () => { await store.signOut(); location.hash = '#/login'; }));
     root.querySelector('#conn')?.addEventListener('click', () => connSheet());
   };
 
@@ -191,21 +192,21 @@ function accSheet(a, newKind) {
     <p class="muted">${bank ? '口座番号・支店名は入力しません。' : kind === 'cash' ? '財布に入っている額を入れます。' : 'アプリに出ている残高を入れます。ID や電話番号は入力しません。'}</p>
     <div class="row">${isNew ? '<span></span>' : '<button class="btn danger" id="del">削除</button>'}<button class="btn" id="ok">保存</button></div>`,
   (dlg, close) => {
-    dlg.querySelector('#ok').onclick = async () => {
+    dlg.querySelector('#ok').onclick = once(async () => {
       const row = { kind, institution: bank ? dlg.querySelector('#inst').value.trim() : '', name: dlg.querySelector('#name').value.trim(),
                     opening_balance: num(dlg.querySelector('#bal').value), opening_date: dlg.querySelector('#od').value || today(),
                     color: dlg.querySelector('input[name=color]:checked')?.value || COLORS[0] };
       if (!row.name) { snack(bank || kind === 'cash' ? '呼び名を入力してください。' : 'サービス名を入力してください。'); return; }
       try { isNew ? await store.add('accounts', { ...row, sort: 0, archived: false }) : await store.put('accounts', a.id, row); close(); snack(`${row.name}を保存しました。`); } catch (e) { snack(e.message); }
-    };
-    dlg.querySelector('#del')?.addEventListener('click', async () => {
+    });
+    dlg.querySelector('#del')?.addEventListener('click', once(async () => {
       const used = store.data.txs.some(t => [t.account_id, t.to_account_id].includes(a.id)) || store.data.cards.some(c => c.account_id === a.id);
       try {
         if (used) { await store.put('accounts', a.id, { archived: true }); snack('記入やカードで使われているので、非表示にしました。'); }
         else { await store.del('accounts', a.id); snack('削除しました。'); }
         close();
       } catch (e) { snack(e.message); }
-    });
+    }));
   });
 }
 
@@ -231,22 +232,22 @@ function cardSheet(c) {
     <div class="row">${isNew ? '<span></span>' : '<button class="btn danger" id="del">削除</button>'}<button class="btn" id="ok">保存</button></div>`,
   (dlg, close) => {
     let kind = c.kind;
-    onSeg(dlg, 'kind', v => { kind = v; if (isNew) { variable = v === 'income'; dlg.querySelectorAll('[data-seg=var] [data-v]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === (variable ? 'var' : 'fixed')))); dlg.querySelector('#amtL').textContent = variable ? '金額の目安' : '金額'; dlg.querySelector('#varHelp').textContent = varHelp(variable); } dlg.querySelector('#creditOnly').hidden = v === 'debit'; dlg.querySelector('#accLabel').textContent = v === 'credit' ? '引き落とし口座' : 'お金が減る口座'; });
+    onSeg(dlg, 'kind', v => { kind = v; dlg.querySelector('#creditOnly').hidden = v === 'debit'; dlg.querySelector('#accLabel').textContent = v === 'credit' ? '引き落とし口座' : 'お金が減る口座'; });
     dlg.querySelector('#acc').onchange = e => { const inst = dlg.querySelector('#inst'); if (!inst.value) inst.value = byId('accounts', e.target.value)?.institution || ''; };
-    dlg.querySelector('#ok').onclick = async () => {
+    dlg.querySelector('#ok').onclick = once(async () => {
       const row = { kind, institution: dlg.querySelector('#inst').value.trim(), name: dlg.querySelector('#name').value.trim(), account_id: dlg.querySelector('#acc').value,
                     closing_day: kind === 'credit' ? +dlg.querySelector('#close').value : null, pay_day: kind === 'credit' ? +dlg.querySelector('#pay').value : null,
                     pay_month_offset: +dlg.querySelector('#off').value, color: dlg.querySelector('input[name=color]:checked')?.value || COLORS[0] };
       if (!row.name || !row.account_id) { snack('呼び名と口座を入力してください。'); return; }
       try { isNew ? await store.add('cards', { ...row, sort: 0, archived: false }) : await store.put('cards', c.id, row); close(); snack(`${row.name}を保存しました。`); } catch (e) { snack(e.message); }
-    };
-    dlg.querySelector('#del')?.addEventListener('click', async () => {
+    });
+    dlg.querySelector('#del')?.addEventListener('click', once(async () => {
       try {
         if (store.data.txs.some(t => t.card_id === c.id)) { await store.put('cards', c.id, { archived: true }); snack('記入で使われているので、非表示にしました。'); }
         else { await store.del('cards', c.id); snack('削除しました。'); }
         close();
       } catch (e) { snack(e.message); }
-    });
+    }));
   });
 }
 
@@ -277,20 +278,29 @@ function recSheet(r) {
     <label class="field"><span>カテゴリ</span><select class="input" id="cat">${catOpts(r.kind)}</select></label>
     <label class="field"><span id="viaL">${r.kind === 'income' ? '入金先' : '払い方'}</span><select class="input" id="via">${opts(r.kind)}</select></label>
     <p class="muted">毎年のものは、決めた月だけ残高の見込みに入ります。</p>
+    ${!isNew && (r.skips || []).some(k => k >= today().slice(0, 7)) ? `<div class="field"><span>なしにした月</span><div class="chips">${r.skips.filter(k => k >= today().slice(0, 7)).map(k => `<button type="button" class="chip" data-unskip="${k}">${+k.slice(0, 4)}年${+k.slice(5)}月を戻す</button>`).join('')}</div></div>` : ''}
+    ${!isNew && r.active === false ? '<p class="muted">この繰り返しは止めています。保存すると再開します。</p>' : ''}
     <div class="row">${isNew ? '<span></span>' : '<button class="btn danger" id="del">削除</button>'}<button class="btn" id="ok">保存</button></div>`,
   (dlg, close) => {
     let kind = r.kind, freq = r.freq || 'monthly', variable = !!r.variable;
     onSeg(dlg, 'var', v => { variable = v === 'var'; dlg.querySelector('#amtL').textContent = variable ? '金額の目安' : '金額'; dlg.querySelector('#varHelp').textContent = varHelp(variable); });
     onSeg(dlg, 'freq', v => { freq = v; dlg.querySelector('#monthF').hidden = v !== 'yearly'; });
     onSeg(dlg, 'kind', v => { kind = v; if (isNew) { variable = v === 'income'; dlg.querySelectorAll('[data-seg=var] [data-v]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === (variable ? 'var' : 'fixed')))); dlg.querySelector('#amtL').textContent = variable ? '金額の目安' : '金額'; dlg.querySelector('#varHelp').textContent = varHelp(variable); } dlg.querySelector('#via').innerHTML = opts(v); dlg.querySelector('#cat').innerHTML = catOpts(v); dlg.querySelector('#viaL').textContent = v === 'income' ? '入金先' : '払い方'; });
-    dlg.querySelector('#ok').onclick = async () => {
+    dlg.querySelector('#ok').onclick = once(async () => {
       const [t, id] = (dlg.querySelector('#via').value || ':').split(':');
       const row = { kind, name: dlg.querySelector('#name').value.trim(), amount: num(dlg.querySelector('#amt').value), freq, month: freq === 'yearly' ? +dlg.querySelector('#month').value : null, day: Math.min(31, Math.max(1, num(dlg.querySelector('#day').value))),
                     category_id: dlg.querySelector('#cat').value || null, account_id: t === 'a' ? id : null, card_id: t === 'c' ? id : null, active: true, variable };
       if (!row.name || !row.amount || !id) { snack('名前・金額・払い方を入力してください。'); return; }
       try { isNew ? await store.add('recurrings', row) : await store.put('recurrings', r.id, row); close(); snack(`${row.name}を保存しました。`); store._afterLoad?.(); } catch (e) { snack(e.message); }
-    };
-    dlg.querySelector('#del')?.addEventListener('click', async () => { await store.del('recurrings', r.id); close(); store._afterLoad?.(); });
+    });
+    dlg.querySelector('#del')?.addEventListener('click', once(async () => {
+      // 確定していない予定（額を聞いている途中のものも）を先に消す。確定した記入は残す
+      for (const x of store.data.txs.filter(x => x.recurring_id === r.id && x.planned)) await store.del('txs', x.id);
+      await store.del('recurrings', r.id); close(); store._afterLoad?.();
+    }));
+    dlg.querySelectorAll('[data-unskip]').forEach(b => b.onclick = once(async () => {
+      try { await setSkip(byId('recurrings', r.id), b.dataset.unskip, false); b.remove(); snack(`${+b.dataset.unskip.slice(5)}月の${r.name}を戻しました。`); store._afterLoad?.(); } catch (e) { snack(e.message); }
+    }));
   });
 }
 
@@ -304,13 +314,13 @@ function catSheet(c, kind) {
     <div class="field"><span>色</span>${swatches(c.color)}</div>
     <div class="row">${isNew ? '<span></span>' : '<button class="btn danger" id="del">非表示にする</button>'}<button class="btn" id="ok">保存</button></div>`,
   (dlg, close) => {
-    dlg.querySelector('#ok').onclick = async () => {
+    dlg.querySelector('#ok').onclick = once(async () => {
       const row = { name: dlg.querySelector('#name').value.trim(), color: dlg.querySelector('input[name=color]:checked')?.value || c.color,
                     icon: dlg.querySelector('input[name=icon]:checked')?.value || null };
       if (!row.name) return;
       isNew ? await store.add('categories', { ...row, kind: c.kind, sort: 99, archived: false }) : await store.put('categories', c.id, row); close(); snack(`${row.name}を保存しました。`);
-    };
-    dlg.querySelector('#del')?.addEventListener('click', async () => { await store.put('categories', c.id, { archived: true }); close(); });
+    });
+    dlg.querySelector('#del')?.addEventListener('click', once(async () => { await store.put('categories', c.id, { archived: true }); close(); }));
   });
 }
 
@@ -357,8 +367,8 @@ async function notifyCard(el, stage) {
   el.querySelector('#nUse').onchange = e => stage({ notify: { ...(store.settings.notify || {}), on: e.target.checked } });
   onSeg(el, 'nLv', v => stage({ notify: { ...(store.settings.notify || {}), level: v, kinds: {} } }));
   el.querySelectorAll('[data-nk]').forEach(c => c.onchange = () => stage({ notify: { ...(store.settings.notify || {}), level: 'custom', kinds: { ...prefs().kinds, [c.dataset.nk]: c.checked } } }));
-  el.querySelector('#nOn')?.addEventListener('click', async () => { try { await subscribe(); snack('この端末で通知を受け取ります。'); notifyCard(el, stage); } catch (e) { snack(e.message); } });
-  el.querySelector('#nOff')?.addEventListener('click', async () => { await unsubscribe(); snack('この端末では受け取りません。'); notifyCard(el, stage); });
+  el.querySelector('#nOn')?.addEventListener('click', once(async () => { try { await subscribe(); snack('この端末で通知を受け取ります。'); notifyCard(el, stage); } catch (e) { snack(e.message); } }));
+  el.querySelector('#nOff')?.addEventListener('click', once(async () => { await unsubscribe(); snack('この端末では受け取りません。'); notifyCard(el, stage); }));
   el.querySelector('#nTest')?.addEventListener('click', () => testLocal().catch(e => snack(e.message)));
 }
 
@@ -371,11 +381,13 @@ async function pairCheck(el) {
       ${name}さんが新しい端末で鍵を作り直した場合は問題ありません。心当たりがない場合は、サーバー側で差しかえられた可能性があります。
       変わった理由を${name}さんに直接（会って・電話で）確かめるまで、新しい鍵は使いません。そのあいだに書いた共同の名前とメモは、${name}さんの画面では🔒になります。</div></div>
       <button class="btn tonal" id="trustKey">確かめたので、新しい鍵を使う</button>`;
-    el.querySelector('#trustKey').onclick = async () => { if (confirm(`${her.display_name}さんに直接確かめましたか？`)) { await store.trustPartnerKey(); snack('新しい鍵を使います。'); } };
+    el.querySelector('#trustKey').onclick = once(async () => { if (confirm(`${her.display_name}さんに直接確かめましたか？`)) { await store.trustPartnerKey(); snack('新しい鍵を使います。'); } });
     return;
   }
-  if (!store.me.public_key || !her.public_key) { el.innerHTML = `<p class="muted">${name}さんが鍵を作ると、共同の支出や旅行の積み立ての名前・メモが、${name}さんにも読めるようになります。</p>`; return; }
-  const { pairCode } = await import('../crypto.js');
-  el.innerHTML = `<div class="row"><span>二人の確認コード</span><b class="num">${esc(await pairCode(store.me.public_key, her.public_key))}</b></div>
+  // 自分の公開鍵は、サーバーの値ではなく、この端末に置いた値で計算する（サーバーで差しかえられても、コードが合わなくなって気づける）
+  const { pairCode, localPub } = await import('../crypto.js');
+  const mine = await localPub(store.me.id);
+  if (!mine || !her.public_key) { el.innerHTML = `<p class="muted">${name}さんが鍵を作ると、共同の支出や旅行の積み立ての名前・メモが、${name}さんにも読めるようになります。</p>`; return; }
+  el.innerHTML = `<div class="row"><span>二人の確認コード</span><b class="num">${esc(await pairCode(mine, her.public_key))}</b></div>
     <p class="muted">${name}さんの画面のコードと同じなら、二人の間に誰も入っていません。一度、並べて確かめてください。</p>`;
 }

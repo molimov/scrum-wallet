@@ -52,15 +52,22 @@ export async function createKeys(userId, code) {
   return { public: pub, vault: { wrapped: b64(wrapped), salt: b64(salt), iv: b64(iv) } };
 }
 
-/** 新しい端末：回復コードで秘密の鍵を取り出す。コードが違えば例外 */
-export async function restoreKeys(userId, code, vault, pub) {
+/** 新しい端末：回復コードで秘密の鍵を取り出す。コードが違えば例外。
+ *  公開鍵はサーバーの値を信じず、取り出した秘密の鍵から作り直す（秘密の鍵に x・y が入っている）。
+ *  戻り値の public がサーバーの値と違えば、サーバー側で差しかえられたか古い値 */
+export async function restoreKeys(userId, code, vault, serverPub) {
   let jwk;
   try {
     const priv = await subtle.unwrapKey('jwk', unb64(vault.wrapped), await codeKey(code, unb64(vault.salt)), { name: 'AES-GCM', iv: unb64(vault.iv) }, ECDH, true, ['deriveBits']);
     jwk = await subtle.exportKey('jwk', priv);
   } catch { throw new Error('回復コードが違います。'); }
+  const pub = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, ext: true };
   await saveLocal(userId, jwk, pub);
+  const same = !!serverPub && serverPub.crv === pub.crv && serverPub.x === pub.x && serverPub.y === pub.y;
+  return { public: pub, same };
 }
+/** この端末に置いた自分の公開鍵（サーバーの値ではなく、手元の値） */
+export const localPub = async userId => (await idbGet(userId))?.pub || null;
 
 /** 端末には「取り出せない鍵」として置く（画面のスクリプトからも中身を読み出せない） */
 async function saveLocal(userId, privJwk, pubJwk) {

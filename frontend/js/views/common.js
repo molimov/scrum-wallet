@@ -1,7 +1,8 @@
 /** common.js — 複数の画面で使う部品（通帳の行・取引の詳細シート） */
 import { store } from '../store.js';
-import { esc, fmt, yen, md, wd, sheet, snack, today, num } from '../ui.js';
+import { esc, fmt, yen, md, wd, sheet, snack, today, num, once } from '../ui.js';
 import { byId, viaOf, accountName, cardCycle, shortfalls, whenLabel, balances } from '../money.js';
+import { setSkip } from '../recur.js';
 
 /** 引き落とし前の残高不足の警告（7日前から当日まで） */
 export const warnHtml = () => shortfalls().map(s => `<div class="banner warn" role="alert">
@@ -22,12 +23,12 @@ export function reconcileSheet(accountId) {
     const inp = dlg.querySelector('#act'), out = dlg.querySelector('#diff');
     inp.oninput = () => { const v = num(inp.value); inp.value = inp.value ? fmt(v) : ''; const d = v - rec; out.textContent = inp.value ? (d > 0 ? '+' : d < 0 ? '−' : '') + fmt(Math.abs(d)) : '—'; out.className = 'num ' + (d < 0 ? 'neg' : d > 0 ? 'pos' : ''); };
     dlg.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { reason = b.dataset.r; dlg.querySelectorAll('[data-r]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-    dlg.querySelector('#ok').onclick = async () => {
+    dlg.querySelector('#ok').onclick = once(async () => {
       if (!inp.value) { snack('残高を入力してください。'); inp.focus(); return; }
       const actual = num(inp.value), diff = actual - rec;
       if (!diff) { snack('記録と合っています。'); close(); return; }
       try { await store.add('balance_checks', { account_id: accountId, date: today(), actual, diff, reason }); close(); snack(`${a.name}を ${yen(actual)} にそろえました。`); } catch (e) { snack(e.message); }
-    };
+    });
     setTimeout(() => inp.focus(), 50);
   });
 }
@@ -49,6 +50,7 @@ export function txSheet(id) {
   const cat = byId('categories', t.category_id);
   const card = t.card_id && byId('cards', t.card_id);
   const due = card && card.kind === 'credit' ? cardCycle(card, t.date).due : null;
+  const rec = t.planned && t.recurring_id ? byId('recurrings', t.recurring_id) : null;   // 繰り返しの予定（消しても作り直されないよう、月を「なし」にする）
   sheet(t.memo || cat?.name || '記入', `
     <div class="big">${t.kind === 'income' ? '+' : t.kind === 'spend' ? '−' : ''}${yen(t.amount)}</div>
     <div class="card stack" style="margin:0">
@@ -60,16 +62,29 @@ export function txSheet(id) {
       ${t.pot_id ? `<div class="row"><span class="label">デート用のお金から</span><span>${esc(byId('pots', t.pot_id)?.name || '')}</span></div>` : ''}
       ${t.joint ? `<div class="row"><span class="label">共同財布</span><span>相手にも見えます</span></div>` : ''}
     </div>
+    ${rec ? `<p class="muted">繰り返し「${esc(rec.name)}」の予定です。消すと、この月だけなしになります（設定で戻せます）。</p>` : ''}
     <div class="row">
-      <button class="btn danger" id="del">削除</button>
+      <button class="btn danger" id="del">${rec ? 'この月だけなし' : '削除'}</button>
       ${t.planned ? '<button class="btn" id="done">使った（確定にする）</button>' : ''}
-    </div>`, (dlg, close) => {
-    dlg.querySelector('#del').onclick = async () => {
-      const copy = { ...t }; delete copy.id;
+    </div>
+    ${rec ? '<button class="btn text block" id="stop">繰り返しごとやめる</button>' : ''}`, (dlg, close) => {
+    dlg.querySelector('#del').onclick = once(async () => {
+      const copy = { ...t };   // 同じ番号で戻すので、「元に戻す」を2回押しても1件
+      if (rec) {
+        const key = t.date.slice(0, 7);
+        await setSkip(rec, key, true); await store.del('txs', t.id); close();
+        snack(`${+key.slice(5)}月の${rec.name}は、なしにしました。`, { label: '元に戻す', run: async () => { await setSkip(byId('recurrings', rec.id), key, false); store._afterLoad?.(); } });
+        return;
+      }
       await store.del('txs', t.id); close();
       snack('削除しました。', { label: '元に戻す', run: () => store.add('txs', copy) });
-    };
+    });
+    dlg.querySelector('#stop')?.addEventListener('click', once(async () => {
+      if (!confirm(`「${rec.name}」の繰り返しをやめますか？これから先の予定も消えます。`)) return;
+      await store.put('recurrings', rec.id, { active: false }); close(); store._afterLoad?.();
+      snack(`${rec.name}の繰り返しをやめました。設定の「繰り返し」から再開できます。`);
+    }));
     const d = dlg.querySelector('#done');
-    if (d) d.onclick = async () => { await store.put('txs', t.id, { planned: false, date: t.date > today() ? today() : t.date }); close(); snack('確定にしました。'); };
+    if (d) d.onclick = once(async () => { await store.put('txs', t.id, { planned: false, date: t.date > today() ? today() : t.date }); close(); snack('確定にしました。'); });
   });
 }

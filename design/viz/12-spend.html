@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>出費の見せ方 — SCRUM WALLET</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+  :root{ --ink:#1F2A44; --sub:#5C6679; --line:#DCE1E2; --bg:#F2F4F1; --green:#0B6E4F; --gold:#B88A3B; --red:#C23B22; }
+  *{ box-sizing:border-box; margin:0; }
+  body{ font-family:"Noto Sans JP",system-ui,sans-serif; color:var(--ink); background:var(--bg); padding:28px 20px 60px; line-height:1.55; }
+  .num{ font-family:"IBM Plex Mono",ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+  header, .sec{ max-width:1180px; margin:0 auto; }
+  h1{ font-size:22px; }
+  h2.part{ font-size:18px; margin:34px auto 4px; max-width:1180px; }
+  p.lead{ color:var(--sub); font-size:13.5px; max-width:840px; margin:4px auto 14px; }
+  header p{ color:var(--sub); font-size:14px; margin-top:6px; max-width:840px; }
+  .grid{ max-width:1180px; margin:0 auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:22px; align-items:start; }
+  .opt > h3{ font-size:15.5px; display:flex; gap:8px; align-items:baseline; }
+  .tag{ font-size:11px; background:var(--ink); color:#fff; border-radius:999px; padding:1px 8px; font-weight:500; }
+  .rec{ background:var(--gold); }
+  .opt > p.why{ font-size:12.5px; color:var(--sub); margin:4px 0 10px; min-height:3.2em; }
+  .phone{ background:var(--bg); border:1px solid #cfd6d6; border-radius:28px; padding:14px 12px 16px; width:360px; box-shadow:0 10px 30px -18px rgba(31,42,68,.35); }
+  .card{ background:#fff; border-radius:16px; padding:14px; margin-top:10px; }
+  .card:first-child{ margin-top:0; }
+  .lbl{ font-size:12px; color:var(--sub); }
+  .big{ font-size:26px; font-weight:600; }
+  .pros{ font-size:12px; margin-top:10px; display:grid; gap:2px; }
+  .pros span::before{ content:"＋ "; color:var(--green); font-weight:700; }
+  .pros span.c::before{ content:"− "; color:var(--red); }
+  .seg{ display:flex; gap:4px; background:#E4E8E6; border-radius:999px; padding:3px; }
+  .seg button{ flex:1; border:0; background:none; border-radius:999px; padding:6px 0; font:inherit; font-size:12.5px; color:var(--sub); cursor:pointer; }
+  .seg button[aria-pressed=true]{ background:var(--ink); color:#fff; font-weight:600; }
+  /* カテゴリ */
+  .tm{ display:grid; gap:2px; height:250px; }
+  .tm div{ border-radius:3px; color:#fff; font-size:11px; padding:4px 5px; overflow:hidden; line-height:1.25; }
+  .hb{ display:grid; grid-template-columns:76px 1fr 70px; gap:6px 8px; align-items:center; font-size:12.5px; }
+  .hb .nm{ display:flex; align-items:center; gap:5px; white-space:nowrap; overflow:hidden; }
+  .hb .nm i{ width:9px; height:9px; border-radius:50%; flex:none; }
+  .hb .tr{ height:14px; display:flex; gap:2px; }
+  .hb .tr b{ display:block; height:14px; border-radius:0 4px 4px 0; }
+  .hb .tr b.p{ border-radius:0 4px 4px 0; }
+  .hb .v{ text-align:right; }
+  .hb .v small{ display:block; font-size:9.5px; color:var(--sub); font-family:"Noto Sans JP"; }
+  .gh{ font-size:12px; font-weight:700; margin:12px 0 6px; display:flex; justify-content:space-between; }
+  .gh:first-child{ margin-top:0; }
+  .gh span{ font-weight:400; color:var(--sub); }
+  .hatch{ background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.65) 0 2px,transparent 2px 5px); }
+  /* 3つの状態 */
+  .st{ display:flex; height:12px; gap:2px; margin-top:8px; }
+  .st i{ display:block; border-radius:3px; }
+  .key{ display:flex; flex-wrap:wrap; gap:4px 12px; font-size:11px; color:var(--sub); margin-top:6px; }
+  .key i{ display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:-1px; margin-right:4px; }
+  .rows{ font-size:12.5px; margin-top:8px; }
+  .rows .r{ display:grid; grid-template-columns:44px 1fr auto; gap:6px; padding:6px 0; border-top:1px dashed var(--line); align-items:baseline; }
+  .rows .r .d{ font-family:"IBM Plex Mono"; font-size:11px; color:var(--sub); }
+  .rows .r small{ display:block; color:var(--sub); font-size:10.5px; }
+  .pill{ font-size:10px; border-radius:999px; padding:0 6px; margin-left:4px; white-space:nowrap; }
+  /* Y */
+  .mb{ display:flex; align-items:flex-end; height:170px; gap:10px; border-bottom:1.5px solid var(--ink); padding:0 6px; }
+  .mb .g{ flex:1; display:flex; gap:2px; align-items:flex-end; justify-content:center; height:100%; }
+  .mb .g div{ width:20px; border-radius:4px 4px 0 0; position:relative; }
+  .mb .g div span{ position:absolute; top:-15px; left:50%; transform:translateX(-50%); font-size:9.5px; white-space:nowrap; font-family:"IBM Plex Mono"; }
+  .mx{ display:flex; gap:10px; padding:4px 6px 0; font-size:11px; color:var(--sub); }
+  .mx span{ flex:1; text-align:center; }
+  /* Z */
+  .mt{ width:100%; border-collapse:collapse; font-size:11.5px; margin-top:6px; }
+  .mt th{ font-weight:500; color:var(--sub); font-size:10.5px; padding:4px; }
+  .mt td{ text-align:right; padding:7px 5px; font-family:"IBM Plex Mono"; border:2px solid #fff; border-radius:4px; }
+  .mt td.e{ color:#C5CBCF; text-align:center; }
+  .mt th.rh{ text-align:left; white-space:nowrap; }
+  footer{ max-width:1180px; margin:30px auto 0; font-size:12px; color:var(--sub); }
+  footer a{ color:inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>出費の見せ方</h1>
+  <p>①カテゴリの見せ方と、②「いつ使ったか」と「いつ口座から落ちるか」の分け方の案です。数字は試作用の例です（12月を見ているとし、家賃は口座から、ほかはカード中心）。</p>
+</header>
+
+<h2 class="part">① カテゴリの見せ方</h2>
+<p class="lead">今の四角（ツリーマップ）は、面積で金額を表すため、家賃のような大きいものがあると、ほかが小さくつぶれます。面積は長さより読み取りにくいことも知られています。</p>
+<div class="grid">
+  <section class="opt">
+    <h3><span class="tag">今</span>四角（ツリーマップ）</h3>
+    <p class="why">比べるための今の形。住まいが半分を占め、交通・趣味・サブスクは文字が入らない。</p>
+    <div class="phone"><div class="card"><div class="tm" id="tm"></div></div>
+      <div class="pros"><span>全体の中の割合はつかめる</span><span class="c">小さいカテゴリが読めない・押しにくい</span></div></div>
+  </section>
+  <section class="opt">
+    <h3><span class="tag">1</span>横棒の順位</h3>
+    <p class="why">多い順に横棒で並べる。棒の長さ＝金額。どんなに小さくても名前と金額が1行で読める。斜線は予定。</p>
+    <div class="phone"><div class="card"><div class="hb" id="hb1"></div></div>
+      <div class="pros"><span>小さいカテゴリも読める・押せる</span><span>長さは面積より正確に比べられる</span><span class="c">住まいが長すぎて、ほかの棒は短いまま</span></div></div>
+  </section>
+  <section class="opt">
+    <h3><span class="tag">2</span>決まっている出費とふだんの出費に分ける<span class="tag rec">おすすめ</span></h3>
+    <p class="why">家賃・サブスクなど繰り返しの出費と、ふだんの出費を分け、それぞれの中で横棒にする。棒の長さはグループごとに決めるので、ふだんの出費どうしがよく比べられる。</p>
+    <div class="phone"><div class="card" id="hb2"></div>
+      <div class="pros"><span>減らせるお金（ふだんの出費）がよく見える</span><span>大きい家賃にほかがつぶされない</span><span class="c">グループどうしは棒の長さで比べられない（金額で比べる）</span></div></div>
+  </section>
+</div>
+
+<h2 class="part">② いつ使ったか・いつ落ちるか</h2>
+<p class="lead">今の出費の画面は「使った日」で数えています。先月カードで使った分は、今月口座から落ちますが、今月の出費には入りません。家計簿では使った日で数えるのが一般的ですが、口座のお金の動きとはずれます。「何に・いつ使ったか・いつ落ちるか」の3つをどう見せるかの案です。</p>
+<div class="grid">
+  <section class="opt">
+    <h3><span class="tag">X</span>見方を切り替える＋3つの状態<span class="tag rec">おすすめ</span></h3>
+    <p class="why">上で「使った日で見る／口座から出る日で見る」を切り替える。合計の下に「払い済み・カードの引き落とし待ち・予定」の3つを色で分ける。</p>
+    <div class="phone"><div class="card">
+      <div class="seg" id="xs"><button data-v="use" aria-pressed="true">使った日で見る</button><button data-v="out" aria-pressed="false">口座から出る日で見る</button></div>
+      <div id="xb" style="margin-top:10px"></div>
+    </div>
+      <div class="pros"><span>今の画面に切り替えを足すだけ</span><span>どちらの数え方でも、カテゴリ・カレンダーがそのまま使える</span><span class="c">どちらで見ているかを意識する必要がある</span></div></div>
+  </section>
+  <section class="opt">
+    <h3><span class="tag">Y</span>月ごとに2本の棒</h3>
+    <p class="why">月ごとに「使った額」と「口座から出た額」を並べる。カードの使い方が多い月の翌月に、出た額が増えるのが分かる。</p>
+    <div class="phone"><div class="card">
+      <div class="key" style="margin:0 0 18px"><span><i style="background:#3D5FA8"></i>使った額</span><span><i style="background:#B88A3B"></i>口座から出た額</span><span><i style="background:repeating-linear-gradient(135deg,#B88A3B 0 2px,#fff 2px 4px)"></i>見込み</span></div>
+      <div class="mb" id="yb"></div><div class="mx" id="yx"></div>
+    </div>
+      <div class="pros"><span>ずれの大きさが月ごとに分かる</span><span class="c">何に使ったか（カテゴリ）は別の画面になる</span></div></div>
+  </section>
+  <section class="opt">
+    <h3><span class="tag">Z</span>表：使った月 × 落ちる月（三次元）</h3>
+    <p class="why">縦に使った月、横に口座から落ちる月。ます目が濃いほど多い。押すと、そのます目の中身（カテゴリ別）が出る。</p>
+    <div class="phone"><div class="card">
+      <table class="mt" id="zt"></table>
+      <div class="rows" id="zd"></div>
+    </div>
+      <div class="pros"><span>「11月に使って12月に落ちる」が1つのます目で分かる</span><span>カテゴリを押せば三次元目まで見られる</span><span class="c">慣れるまで読み方が難しい</span></div></div>
+  </section>
+</div>
+
+<footer>
+  参考：総務省の家計簿の手引きはカードの支出を「使った日」に記入する形で、マネーフォワード ME も発生した日で数えます（<a href="https://support.me.moneyforward.com/hc/ja/articles/900003466486">マネーフォワード ME のヘルプ</a>、<a href="https://magazine.d-money.jp/creditcard/household-budget/">d払いマガジン</a>、<a href="https://www.saisoncard.co.jp/credictionary/card/article237.html">セゾンカード</a>）。
+  ツリーマップは小さい項目が読めず、比べるなら横棒が正確（<a href="https://www.storytellingwithdata.com/blog/2018/6/5/an-alternative-to-treemaps">Storytelling with Data</a>、<a href="https://www.nngroup.com/articles/treemaps/">Nielsen Norman Group</a>）。
+</footer>
+
+<script>
+const fmt = v => Math.round(v).toLocaleString('ja-JP');
+const C = [
+  { n:'住まい', c:'#A67C52', v:72000, p:0, fix:true },
+  { n:'食費', c:'#5B8C5A', v:31400, p:7000 },
+  { n:'外食', c:'#D08A3A', v:12800, p:0 },
+  { n:'デート', c:'#C2557A', v:9600, p:0 },
+  { n:'日用品', c:'#8DA36B', v:6200, p:0 },
+  { n:'交通', c:'#6C7A89', v:5000, p:0 },
+  { n:'趣味', c:'#8E6BB8', v:4800, p:0 },
+  { n:'サブスク・通信', c:'#4FA3A5', v:3980, p:1500, fix:true },
+];
+const total = C.reduce((s, x) => s + x.v + x.p, 0);
+/* 今：ツリーマップ風 */
+(function () {
+  const el = document.getElementById('tm');
+  el.style.gridTemplateColumns = '50% 1fr 1fr'; el.style.gridTemplateRows = '58% 22% 20%';
+  const place = [['1/2','1/4'],['2/4','1/2'],['2/3','2/3'],['3/4','2/3'],['2/3','3/4'],['3/4','3/4'],[null],[null]];
+  el.innerHTML = C.map((x, i) => place[i][0] ? `<div style="background:${x.c};grid-column:${place[i][0]};grid-row:${place[i][1]}">${x.n}<br>¥${fmt(x.v + x.p)}</div>` : '').join('')
+    + `<div style="grid-column:1/2;grid-row:4/5;display:none"></div>`;
+  // 残り（交通・趣味・サブスク）は細い帯に押し込まれる
+  el.style.gridTemplateRows = '56% 20% 16% 8%';
+  el.innerHTML += `<div style="grid-column:2/4;grid-row:4/5;display:flex;gap:2px;padding:0;background:none"><div style="flex:5;background:#6C7A89"></div><div style="flex:4.8;background:#8E6BB8"></div><div style="flex:5.5;background:#4FA3A5"></div></div>`;
+})();
+/* 横棒 */
+const hbRows = (list, max) => list.sort((a, b) => (b.v + b.p) - (a.v + a.p)).map(x => `<span class="nm"><i style="background:${x.c}"></i>${x.n}</span>
+  <span class="tr"><b style="width:${x.v / max * 100}%;background:${x.c};${x.p ? 'border-radius:0' : ''}"></b>${x.p ? `<b class="p hatch" style="width:${x.p / max * 100}%;background-color:${x.c}"></b>` : ''}</span>
+  <span class="v num">${fmt(x.v + x.p)}<small>${Math.round((x.v + x.p) / total * 100)}%${x.p ? '・予定あり' : ''}</small></span>`).join('');
+document.getElementById('hb1').innerHTML = hbRows([...C], Math.max(...C.map(x => x.v + x.p)));
+(function () {
+  const fix = C.filter(x => x.fix), usual = C.filter(x => !x.fix), s = a => a.reduce((t, x) => t + x.v + x.p, 0);
+  document.getElementById('hb2').innerHTML =
+    `<div class="gh">ふだんの出費<span class="num">¥${fmt(s(usual))}</span></div><div class="hb">${hbRows([...usual], Math.max(...usual.map(x => x.v + x.p)))}</div>
+     <div class="gh">決まっている出費（家賃・サブスクなど）<span class="num">¥${fmt(s(fix))}</span></div><div class="hb">${hbRows([...fix], Math.max(...fix.map(x => x.v + x.p)))}</div>`;
+})();
+
+/* X：切り替え＋3つの状態 */
+const ST = { paid:['払い済み','#3D5FA8'], wait:['カードの引き落とし待ち','#B88A3B'], plan:['予定','#C3CFEA'] };
+const X = {
+  use: { title:'12月に使った額', parts:{ paid:96200, wait:57300, plan:8500 },
+    note:'カードで使った分は、1/26・1/27 に口座から落ちます（引き落とし待ち）。',
+    rows:[['12/27','家賃','口座から','paid',72000],['12/26','交通','PayPay','paid',5000],['12/20','食費','楽天カード','wait',8400,'1/27に落ちる'],['12/24','デート','三井住友カード','wait',9600,'1/26に落ちる'],['12/30','食費（予定）','楽天カード','plan',7000,'1/27に落ちる']] },
+  out: { title:'12月に口座から出る額', parts:{ paid:131500, wait:0, plan:22400 },
+    note:'11月にカードで使った分（12/26・12/27 に落ちる）が入ります。',
+    rows:[['12/27','家賃','口座から','paid',72000],['12/26','交通','PayPay','paid',5000],['12/26','三井住友カード（11月に使った分）','外食・日用品など','plan',6200,'これから落ちる'],['12/27','楽天カード（11月に使った分）','食費・携帯など','plan',16200,'これから落ちる']] },
+};
+let xv = 'use';
+function drawX() {
+  const d = X[xv], tot = Object.values(d.parts).reduce((a, b) => a + b, 0);
+  document.getElementById('xb').innerHTML = `<span class="lbl">${d.title}</span><div class="big num">¥${fmt(tot)}</div>
+    <div class="st">${Object.entries(d.parts).filter(([, v]) => v).map(([k, v]) => `<i style="flex:${v};background:${ST[k][1]}"></i>`).join('')}</div>
+    <div class="key">${Object.entries(d.parts).filter(([, v]) => v).map(([k, v]) => `<span><i style="background:${ST[k][1]}"></i>${xv === 'out' && k === 'plan' ? 'これから落ちる' : ST[k][0]} <b class="num">${fmt(v)}</b></span>`).join('')}</div>
+    <p class="lbl" style="margin-top:8px">${d.note}</p>
+    <div class="rows">${d.rows.map(([dt, n, via, k, v, w]) => `<div class="r"><span class="d">${dt}</span><span>${n}<small>${via}${w ? `・<b style="color:#8A6A2A;font-weight:500">${w}</b>` : ''}</small></span><span class="num">−${fmt(v)}</span></div>`).join('')}</div>`;
+  document.querySelectorAll('#xs button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.v === xv)); b.onclick = () => { xv = b.dataset.v; drawX(); }; });
+}
+drawX();
+
+/* Y：月ごとの2本 */
+(function () {
+  const M = [['10月',148000,139000],['11月',171000,152000],['12月',162000,153900],['1月',150000,176500,true]];
+  const max = 200000;
+  document.getElementById('yb').innerHTML = M.map(([m, u, o, est]) => `<div class="g">
+    <div style="height:${u / max * 100}%;background:#3D5FA8;${est ? 'opacity:.55' : ''}"><span>${(u / 10000).toFixed(1)}万</span></div>
+    <div style="height:${o / max * 100}%;background:${est ? 'repeating-linear-gradient(135deg,#B88A3B 0 3px,#E3CFA5 3px 6px)' : '#B88A3B'}"><span>${(o / 10000).toFixed(1)}万</span></div></div>`).join('');
+  document.getElementById('yx').innerHTML = M.map(([m, , , est]) => `<span>${m}${est ? '（見込み）' : ''}</span>`).join('');
+})();
+
+/* Z：使った月 × 落ちる月 */
+(function () {
+  const cols = ['11月','12月','1月','2月'], rows = ['11月','12月','1月'];
+  const V = { '11月|11月':98000, '11月|12月':73600, '12月|12月':96200, '12月|1月':65800, '1月|1月':84000, '1月|2月':70000 };
+  const D = { '11月|12月':['外食 18,400','食費 22,000','日用品 9,800','携帯 3,980','そのほか 19,420'], '12月|1月':['食費 15,400','デート 9,600','外食 12,800','趣味 4,800','そのほか 23,200'], '12月|12月':['家賃 72,000','交通 5,000','そのほか 19,200'] };
+  const max = Math.max(...Object.values(V));
+  const col = v => `rgba(61,95,168,${0.12 + v / max * 0.7})`;
+  const t = document.getElementById('zt');
+  t.innerHTML = `<tr><th class="rh">使った ↓ ／ 落ちる →</th>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`
+    + rows.map(r => `<tr><th class="rh">${r}に使った</th>${cols.map(c => { const v = V[`${r}|${c}`]; return v ? `<td data-k="${r}|${c}" style="background:${col(v)};color:${v / max > .55 ? '#fff' : 'inherit'};cursor:pointer">${(v / 10000).toFixed(1)}万</td>` : '<td class="e">—</td>'; }).join('')}</tr>`).join('');
+  const show = k => { const [r, c] = k.split('|'); document.getElementById('zd').innerHTML = `<b style="font-size:12.5px">${r}に使って、${c}に口座から落ちる ¥${fmt(V[k])}</b>` + (D[k] || ['（例）']).map(x => `<div class="r"><span></span><span>${x.split(' ')[0]}</span><span class="num">${x.split(' ')[1] || ''}</span></div>`).join(''); };
+  t.querySelectorAll('td[data-k]').forEach(td => td.onclick = () => show(td.dataset.k));
+  show('11月|12月');
+})();
+</script>
+</body>
+</html>

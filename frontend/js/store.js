@@ -13,7 +13,7 @@ import * as fields from './fields.js';
 
 const TABLES = ['accounts', 'cards', 'categories', 'pots', 'pot_moves', 'txs', 'recurrings', 'balance_checks'];
 const DEMO_KEY = 'wallet.demo.v6';
-const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
+export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
 
 export const store = {
   mode: isDemo() ? 'demo' : 'live',
@@ -186,6 +186,18 @@ function check(error, what) {
   throw new Error(hit ? hit[1] : `${what}に失敗しました: ${m}`);
 }
 
+/** 表の行をすべて読む。Supabase は1回に1000行までしか返さないので、1000行ずつ続きを読む（何年使っても欠けない） */
+const PAGE = 1000;
+async function selectAll(c, table) {
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await c.from(table).select('*').order('id').range(from, from + PAGE - 1);
+    if (error) return { data: null, error };
+    all.push(...data);
+    if (data.length < PAGE) return { data: all, error: null };
+  }
+}
+
 const live = {
   async load() {
     const c = await sb();
@@ -194,7 +206,7 @@ const live = {
     const prof = await c.from('profiles').select('*');
     check(prof.error, 'プロフィールの読み込み');
     store.me = prof.data.find(p => p.id === user.id) || { id: user.id, display_name: '', friend_code: '' };
-    const res = await Promise.all(TABLES.map(t => c.from(t).select('*')));
+    const res = await Promise.all(TABLES.map(t => selectAll(c, t)));
     res.forEach((r, i) => check(r.error, '読み込み'));
     const mine = r => r.user_id === user.id;
     TABLES.forEach((t, i) => { store.data[t] = res[i].data.filter(mine); });
@@ -253,11 +265,23 @@ store.load = async function () {
   this.emit();
   await this._afterLoad?.();      // 繰り返しの支出を予定にする（recur.js）
 };
+// 行の番号（id）は端末で先に決めて送る。通信が切れて「保存できたか分からない」まま送り直しても、
+// 同じ番号の行はDBが2件目を受け付けない（主キーの重複）ので、必ず1件になる。重複と言われたら、その行を読み直して成功とみなす
 store.add = async function (table, row) {
-  if (this.mode === 'demo') { const r = { id: uid(), user_id: this.me.id, ...row }; this.data[table].push(r); demo.save(); this.emit(); return r; }
-  const c = await sb(); const { data, error } = await c.from(table).insert(await sealRow(table, row)).select().single(); check(error, '保存');
+  row = { id: uid(), ...row };
+  const have = this.data[table].find(r => r.id === row.id);
+  if (have) return have;
+  if (this.mode === 'demo') { const r = { user_id: this.me.id, created_at: new Date().toISOString(), ...row }; this.data[table].push(r); demo.save(); this.emit(); return r; }
+  const c = await sb();
+  let { data, error } = await c.from(table).insert(await sealRow(table, row)).select().single();
+  if (error?.code === '23505') {
+    const again = await c.from(table).select('*').eq('id', row.id).maybeSingle();
+    if (again.data) { data = again.data; error = null; }
+  }
+  check(error, '保存');
   fields.keepPlain(table, data, row);
-  this.data[table].push(data); this.emit(); return data;
+  if (!this.data[table].some(r => r.id === data.id)) this.data[table].push(data);
+  this.emit(); return data;
 };
 store.put = async function (table, id, patch) {
   const i = this.data[table].findIndex(r => r.id === id);
@@ -328,7 +352,9 @@ store.createKeys = async function (code) {
 };
 /** 新しい端末：回復コードで鍵を取り出す */
 store.restoreKeys = async function (code) {
-  await vault.restoreKeys(this.me.id, code, this._vault, this.me.public_key);
+  const r = await vault.restoreKeys(this.me.id, code, this._vault, this.me.public_key);
+  // サーバーの公開鍵が手元の鍵と違えば、正しい値（自分の秘密の鍵から作ったもの）で置き直す
+  if (!r.same) { const c = await sb(); check((await c.from('profiles').update({ public_key: r.public }).eq('id', this.me.id)).error, '公開鍵の保存'); }
   await this.load();
 };
 /** 平文のまま・古い形式・二人の鍵の分がまだない名前とメモを、包み直す */

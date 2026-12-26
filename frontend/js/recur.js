@@ -6,6 +6,7 @@
  * - 多少変わるもの（光熱費・給料など。variable）は、日付が来ても予定のまま残し、記入タブと通知で今月の額を聞く（confirmDue）。
  * - 繰り返しの額・払い方を変えたら、まだ来ていない予定も直す。止めたら、まだ来ていない予定を消す。
  * - 作る前の日付（登録した日より前）にはさかのぼって作らない。
+ * - 「今月はなし」にした月は、繰り返しの skips（'YYYY-MM' の一覧）に残し、作り直さない。
  * id は「本人・繰り返し・年月」から決めるので、スマホとパソコンで同時に開いても二重にならない。
  */
 import { store } from './store.js';
@@ -23,6 +24,15 @@ const rowOf = (r, date) => ({ kind: r.kind, date, amount: +r.amount, category_id
   planned: true, joint: false, pot_id: null, memo: '', recurring_id: r.id });
 const SAME = ['amount', 'category_id', 'account_id', 'card_id'];
 
+/** その月を「なし」にしたか */
+export const isSkipped = (r, key) => (r?.skips || []).includes(key);
+/** その月を「なし」にする／戻す。古い月（13か月より前）は一覧から外す */
+export async function setSkip(r, key, on) {
+  const d = parse(today()), floor = dateOf(d.getFullYear(), d.getMonth() - 13, 1).slice(0, 7);
+  const next = [...new Set([...(r.skips || []).filter(k => k !== key && k >= floor), ...(on ? [key] : [])])].sort();
+  await store.put('recurrings', r.id, { skips: next });
+}
+
 let running = false;
 export async function syncRecurring() {
   if (running || !store.me) return;
@@ -36,21 +46,27 @@ export async function syncRecurring() {
         if (!occurs(r, m0)) continue;
         const date = dateOf(y, m, r.day), key = date.slice(0, 7);
         const cur = T().find(x => x.recurring_id === r.id && x.date.slice(0, 7) === key);
+        if (isSkipped(r, key)) { if (cur?.planned) await store.del('txs', cur.id); continue; }   // ほかの端末で「なし」にした月
         const row = rowOf(r, date);
         if (!cur) {
           if (date < t) continue;                       // 過ぎた日にはさかのぼって作らない
           try { await store.add('txs', { id: await idFor(store.me.id, r.id, key), ...row }); } catch { /* ほかの端末が先に作った */ }
-        } else if (cur.planned && cur.date > t && (cur.date !== date || SAME.some(k => (cur[k] ?? null) !== (row[k] ?? null)))) {
-          await store.put('txs', cur.id, { date, amount: row.amount, category_id: row.category_id, account_id: row.account_id, card_id: row.card_id });
+        } else if (cur.planned && cur.date > t) {
+          // 日付を変えても、今日より前には動かさない（払っていないのに「払った」にしない）。今月はそのまま、来月から新しい日に
+          const nd = date < t ? cur.date : date;
+          if (cur.date !== nd || SAME.some(k => (cur[k] ?? null) !== (row[k] ?? null)))
+            await store.put('txs', cur.id, { date: nd, amount: row.amount, category_id: row.category_id, account_id: row.account_id, card_id: row.card_id });
         }
       }
     }
     // 2) 日付が来た予定は、毎月同じ額なら「使った／入った」にする（多少変わるものは額を聞くまで予定のまま）。
-    //    止めた・消した繰り返しの、まだ来ていない予定は消す
+    //    消した繰り返しの予定は、日付が過ぎたもの（額を聞いている途中）も含めてすべて消す。
+    //    止めた繰り返し・もう来ない月（毎年の月を変えた）・なしにした月の、まだ来ていない予定は消す
     for (const x of T().filter(x => x.planned && x.recurring_id)) {
       const r = store.data.recurrings.find(r => r.id === x.recurring_id);
-      if (x.date <= t) { if (r && !r.variable) await store.put('txs', x.id, { planned: false }); }
-      else if (!r || !r.active) await store.del('txs', x.id);
+      if (!r) { await store.del('txs', x.id); continue; }
+      if (x.date <= t) { if (!r.variable) await store.put('txs', x.id, { planned: false }); continue; }
+      if (!r.active || !occurs(r, parse(x.date).getMonth()) || isSkipped(r, x.date.slice(0, 7))) await store.del('txs', x.id);
     }
   } catch (e) { console.warn('繰り返しの予定を作れませんでした', e); }
   finally { running = false; }

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>残高の画面 作り直し 3案（SCRUM WALLET）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@500&family=Wix+Madefor+Text:wght@400;500&family=Hanken+Grotesk:wght@400;500&family=Shippori+Mincho:wght@400;500&family=Six+Caps&family=Bevan&family=Archivo+Narrow:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=sentient@300,400&display=swap">
+<style>
+/* Hallmark · redesign: full (app screen) · prototype · deal: couple-household-money-app-56a4·8682362d·2026-12-26·r0 · data: sample
+ * critique: the old screen was a dashboard (three stat tiles, a two-colour bar chart with a legend, pastel operator chips); each direction here keeps one figure, one chart in the theme's own material, one ruled list */
+:root{
+  --page:oklch(93% 0.006 90); --page-ink:oklch(22% 0.02 260); --page-muted:oklch(45% 0.015 260);
+  --jp-sans:"Noto Sans JP", system-ui, sans-serif; --jp-serif:"Shippori Mincho", serif; --jp-head:"Zen Kaku Gothic New", "Noto Sans JP", sans-serif;
+}
+/* 案1 Dusk */
+.dusk{
+  --paper:oklch(17.5% 0.014 268); --paper-2:oklch(21% 0.016 268); --paper-3:oklch(25% 0.017 268);
+  --ink:oklch(96% 0.006 75); --ink-2:oklch(85% 0.010 262); --muted:oklch(70% 0.016 262); --rule:oklch(30% 0.016 266);
+  --signal:oklch(77% 0.10 274); --signal-2:oklch(83% 0.095 62); --well:oklch(95.5% 0.008 75); --well-ink:oklch(21% 0.016 268); --well-muted:oklch(47% 0.016 265); --well-rule:oklch(87.5% 0.009 75);
+  --glass:oklch(22% 0.018 268 / 0.9);
+  --f-display:"Wix Madefor Display", var(--jp-sans); --f-body:"Wix Madefor Text", var(--jp-sans);
+}
+/* 案2 Atelier */
+.atelier{
+  --paper:oklch(94.5% 0.010 76); --paper-2:oklch(91.8% 0.013 74); --ink:oklch(19% 0.024 52); --ink-2:oklch(31% 0.018 54); --muted:oklch(47% 0.014 60);
+  --rule:oklch(81% 0.011 70); --signal:oklch(41% 0.075 248); --card:oklch(97.6% 0.007 82); --card-edge:oklch(86% 0.012 72); --pencil:oklch(52% 0.010 62);
+  --f-display:"Sentient", var(--jp-serif); --f-body:"Hanken Grotesk", var(--jp-sans);
+}
+/* 案3 Broadside */
+.broadside{
+  --paper:oklch(92% 0.028 88); --paper-2:oklch(88.5% 0.032 88); --ink:oklch(18% 0.01 50); --ink-2:oklch(30% 0.012 50); --muted:oklch(43% 0.02 62);
+  --rule:oklch(75% 0.028 82); --signal:oklch(53% 0.19 33); --signal-ink:oklch(95.5% 0.018 88);
+  --f-fig:"Six Caps", Impact, sans-serif; --f-head:"Bevan", var(--jp-head); --f-body:"Archivo Narrow", var(--jp-head);
+}
+*{ box-sizing:border-box; margin:0; }
+html, body{ overflow-x:clip; }
+body{ font-family:var(--jp-sans); color:var(--page-ink); background:var(--page); padding:28px 20px 60px; line-height:1.55; }
+header{ max-width:1180px; margin:0 auto 18px; }
+h1{ font-family:var(--jp-head); font-size:22px; font-weight:700; }
+header p{ color:var(--page-muted); font-size:14px; margin-top:6px; max-width:860px; }
+.grid{ max-width:1180px; margin:0 auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:24px; align-items:start; }
+.opt h2{ font-family:var(--jp-head); font-size:16px; font-weight:700; }
+.opt p.why{ font-size:12.5px; color:var(--page-muted); margin:3px 0 10px; min-height:5.4em; }
+.phone{ width:360px; min-height:720px; border-radius:30px; overflow:hidden; background:var(--paper); color:var(--ink); box-shadow:0 18px 40px -24px oklch(20% 0.02 260 / .5); font-family:var(--f-body); }
+.bar{ display:flex; align-items:center; justify-content:space-between; padding:14px 18px 6px; font-size:13px; color:var(--muted); }
+.fig{ font-variant-numeric:tabular-nums; }
+button{ font:inherit; color:inherit; }
+:focus-visible{ outline:2px solid var(--signal); outline-offset:2px; }
+
+/* ---------- Dusk ---------- */
+.dusk .hero{ padding:10px 18px 6px; }
+.dusk .hero .l{ font-size:13px; color:var(--muted); }
+.dusk .hero .n{ font-family:var(--f-display); font-weight:500; font-size:42px; letter-spacing:-0.022em; line-height:1.1; }
+.dusk .hero .n small{ font-size:.6em; color:var(--muted); }
+.dusk .hero .q{ font-size:13px; color:var(--ink-2); }
+.dusk .strip{ margin:14px 12px 0; background:var(--glass); border-radius:18px; padding:14px 12px 10px; box-shadow:inset 0 1px 0 oklch(100% 0 0 / .10), inset 0 0 0 1px oklch(100% 0 0 / .06); }
+.dusk .strip .t{ display:flex; justify-content:space-between; font-size:12.5px; color:var(--muted); margin-bottom:6px; }
+.dusk .strip .t b{ color:var(--ink); font-weight:500; }
+.dusk .list{ margin:12px 12px 0; }
+.dusk .list .r{ display:grid; grid-template-columns:34px 1fr auto; gap:10px; align-items:center; padding:10px 6px; border-top:1px solid var(--rule); font-size:14px; }
+.dusk .list .r:first-child{ border-top:0; }
+.dusk .list .i{ width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:11.5px; background:var(--paper-3); color:var(--ink-2); }
+.dusk .list small{ display:block; font-size:12px; color:var(--muted); }
+.dusk .list .open{ margin-top:6px; border-radius:10px; background:oklch(83% 0.095 62 / .12); color:var(--ink); padding:9px 10px; font-size:13px; display:flex; justify-content:space-between; }
+.dusk .list .open b{ color:var(--signal-2); font-weight:500; }
+
+/* ---------- Atelier ---------- */
+.atelier .hero{ padding:16px 22px 4px; }
+.atelier .hero .l{ font-size:13px; color:var(--muted); }
+.atelier .hero .n{ font-family:var(--f-display); font-weight:300; font-size:48px; letter-spacing:-0.02em; line-height:1.05; }
+.atelier .hero .q{ font-size:13.5px; color:var(--ink-2); margin-top:4px; }
+.atelier .hero .q a{ color:var(--ink); text-decoration-color:var(--signal); text-underline-offset:3px; }
+.atelier .chart{ margin:16px 22px 0; }
+.atelier .tt{ margin:18px 22px 0; border-top:1px solid var(--ink); }
+.atelier .tt .r{ display:grid; grid-template-columns:56px 1fr auto; gap:10px; align-items:baseline; padding:10px 0; border-bottom:1px solid var(--rule); font-size:13.5px; }
+.atelier .tt .d{ font-family:var(--f-display); font-weight:400; font-size:17px; }
+.atelier .tt .v{ font-family:var(--f-display); font-weight:300; font-size:18px; }
+.atelier .tt .r small{ display:block; color:var(--muted); font-size:12px; }
+.atelier .tt .r.est{ color:var(--muted); }
+.atelier .card{ margin:18px 22px 0; background:var(--card); padding:14px 16px; box-shadow:0 0 0 1px oklch(30% 0.03 55 / .05), 3px 8px 14px -6px oklch(30% 0.03 55 / .14); outline:1px solid var(--card-edge); outline-offset:-8px; font-size:13px; }
+.atelier .card .r{ display:flex; justify-content:space-between; padding:3px 0; }
+.atelier .card .tot{ border-top:1px solid var(--ink); margin-top:4px; padding-top:6px; font-family:var(--f-display); font-size:17px; }
+
+/* ---------- Broadside ---------- */
+.broadside .head{ padding:12px 18px 0; border-bottom:1px solid var(--ink); display:flex; justify-content:space-between; font-size:12.5px; color:var(--muted); padding-bottom:8px; }
+.broadside .head b{ font-family:var(--f-head); color:var(--ink); font-weight:400; font-size:14px; }
+.broadside .hero{ padding:12px 18px 0; }
+.broadside .hero .l{ font-family:var(--f-head); font-size:15px; line-height:1.2; }
+.broadside .hero .n{ font-family:var(--f-fig); font-size:118px; line-height:.88; color:var(--signal); white-space:nowrap; letter-spacing:.02em; }
+.broadside .hero .q{ font-size:13.5px; color:var(--ink-2); margin-top:6px; }
+.broadside .chart{ margin:14px 18px 0; border-top:5px solid var(--ink); padding-top:8px; }
+.broadside .pt{ margin:14px 18px 0; border-top:5px solid var(--ink); }
+.broadside .pt .r{ display:grid; grid-template-columns:72px 1fr auto; gap:8px; align-items:baseline; padding:8px 0; border-bottom:1px solid var(--rule); font-size:14px; }
+.broadside .pt .r .d{ font-family:var(--f-head); font-size:15px; }
+.broadside .pt .r .v{ font-weight:600; }
+.broadside .pt .r small{ color:var(--muted); font-size:12px; }
+.broadside .pt .r.est .v{ color:var(--ink-2); font-weight:400; }
+</style>
+</head>
+<body>
+<header>
+  <h1>残高の画面 作り直し 3案</h1>
+  <p>今の画面は「数字の箱3つ＋2色の棒グラフ＋凡例＋淡い色の印」という、ダッシュボードの決まった型でした。3案とも型をやめ、<b>大きな数字1つ（真のお金）・その案らしいグラフ1つ・罫線の一覧1つ</b>にしています。色と書体は、Hallmark が「夫婦の家計簿」に配った3つのテーマから取りました。数字は試作用の例です。</p>
+</header>
+<div class="grid">
+
+  <section class="opt">
+    <h2>案1　Dusk（夕暮れの濃紺）</h2>
+    <p class="why">夜の濃紺の地に、日ごとの残高を細い縦棒で1本ずつ並べる「日々の帯」。給料日で上がり、引き落としで下がる形がそのまま見える。済んだ日は藤色、これからの日は線だけ。気になる点（給料の前に一番少なくなる日）は杏色の点。</p>
+    <div class="phone dusk">
+      <div class="bar"><span>残高</span><span>12/26</span></div>
+      <div class="hero"><div class="l">給料の前（1/24）に残るお金</div><div class="n fig">¥699,<small>038</small></div><div class="q">今の口座残高 ¥1,005,286 から、カード・固定費・ふだんの買い物を引いた見込み</div></div>
+      <div class="strip"><div class="t"><span>日ごとの残高</span><b>11/24〜3/24</b></div><svg id="duskStrip" viewBox="0 0 312 150" width="100%" role="img" aria-label="日ごとの口座残高"></svg></div>
+      <div class="list">
+        <div class="r"><span class="i">1月</span><span>25日の給料の前<small>見込み</small></span><span class="fig">756,238</span></div>
+        <div class="r"><span class="i">2月</span><span>25日の給料の前<small>前の月から +3.9万</small></span><span class="fig">795,022</span></div>
+        <div class="r"><span class="i">3月</span><span>25日の給料の前<small>前の月から +9.9万</small></span><span class="fig">894,410</span></div>
+        <div class="open"><span>12/27 楽天カード 16,200 と家賃 72,000</span><b>あした</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="opt">
+    <h2>案2　Atelier（漆喰の紙と焦げ茶）</h2>
+    <p class="why">明るい漆喰色の紙に焦げ茶の墨。残高は1本の細い線だけで描き、給料の前の点にだけ数字を添える。下は時刻表のような罫線の一覧と、厚紙のカードに書いた引き算。色は墨1色、藍は下線と印だけ。</p>
+    <div class="phone atelier">
+      <div class="bar"><span>残高</span><span>12月26日</span></div>
+      <div class="hero"><div class="l">1月24日、給料の前に残るお金</div><div class="n fig">¥699,038</div><div class="q">毎月およそ <span class="fig">6.9万</span> ずつ増えるペース。<a href="#">内訳を見る</a></div></div>
+      <div class="chart"><svg id="atelierLine" viewBox="0 0 316 150" width="100%" role="img" aria-label="口座残高の動き"></svg></div>
+      <div class="tt">
+        <div class="r"><span class="d">1月</span><span>25日の給料の前<small>見込み</small></span><span class="v fig">756,238</span></div>
+        <div class="r est"><span class="d">2月</span><span>25日の給料の前<small>+3.9万</small></span><span class="v fig">795,022</span></div>
+        <div class="r est"><span class="d">3月</span><span>25日の給料の前<small>+9.9万</small></span><span class="v fig">894,410</span></div>
+      </div>
+      <div class="card">
+        <div class="r"><span>今の口座残高</span><span class="fig">1,005,286</span></div>
+        <div class="r"><span>− カードの支払い</span><span class="fig">20,400</span></div>
+        <div class="r"><span>− 固定費・予定</span><span class="fig">87,000</span></div>
+        <div class="r"><span>− ふだんの買い物</span><span class="fig">141,648</span></div>
+        <div class="r tot"><span>真のお金</span><span class="fig">699,038</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="opt">
+    <h2>案3　Broadside（刷り物の生成り紙と朱）</h2>
+    <p class="why">生成りの紙に黒の墨、朱1色。真のお金を背の高い書体で画面の幅いっぱいに刷る。グラフは太い罫の下に墨の階段線1本。一覧は「明細」のように罫で区切る。いちばん強く、いちばん家計簿らしくない。</p>
+    <div class="phone broadside">
+      <div class="head"><b>残高</b><span>12月26日</span></div>
+      <div class="hero"><div class="l">1月24日、給料の前に残るお金</div><div class="n fig">¥699,038</div><div class="q">今の口座残高 1,005,286 円から引いた見込み</div></div>
+      <div class="chart"><svg id="broadLine" viewBox="0 0 324 130" width="100%" role="img" aria-label="口座残高の動き"></svg></div>
+      <div class="pt">
+        <div class="r"><span class="d">1/25</span><span>給料の前</span><span class="v fig">756,238</span></div>
+        <div class="r est"><span class="d">2/25</span><span>給料の前 <small>+3.9万</small></span><span class="v fig">795,022</span></div>
+        <div class="r est"><span class="d">3/25</span><span>給料の前 <small>+9.9万</small></span><span class="v fig">894,410</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* 試作用の日ごとの残高（11/24〜3/24）。給料の前の残高は SCRUM WALLET のデモと同じ値。25日に給料、26・27日にカードと家賃、あとは毎日ふだんの買い物 */
+const TROUGH = [596930, 728030, 756238, 795022, 894410];
+const CARD = [[42200, 16200], [6200, 16200], [42200, 15340], [38000, 16380]];
+const TODAY = new Date(2026, 11, 26), days = [];
+for (let k = 0; k < 4; k++) {
+  const from = new Date(2026, 10 + k, 24), to = new Date(2026, 11 + k, 24);
+  const n = Math.round((to - from) / 864e5);
+  const peak = TROUGH[k] + 283456 - CARD[k][0] - 72000 - CARD[k][1];
+  for (let i = k ? 1 : 0; i <= n; i++) {
+    const d = new Date(from); d.setDate(d.getDate() + i);
+    let v;
+    if (i === 0) v = TROUGH[k];
+    else if (i === 1) v = TROUGH[k] + 283456;
+    else if (i === 2) v = TROUGH[k] + 283456 - CARD[k][0];
+    else v = peak - (peak - TROUGH[k + 1]) * (i - 3) / (n - 3);
+    days.push({ date: d, D: d.getDate(), v, future: d > TODAY, trough: d.getDate() === 24 });
+  }
+}
+const max = Math.max(...days.map(x => x.v)) * 1.04, FLOOR = 500000;
+
+/* 案1：日々の帯 */
+(function () {
+  const W = 312, H = 150, B = 132, T = 8, n = days.length, step = W / n, bw = Math.max(1.2, step - 0.7);
+  const y = v => B - v / max * (B - T);
+  const low = days.filter(x => x.trough && x.future)[0];
+  let g = '';
+  days.forEach((x, i) => {
+    const X = i * step;
+    g += x.future
+      ? `<rect x="${X}" y="${y(x.v)}" width="${bw}" height="${B - y(x.v)}" rx="${bw / 2}" fill="var(--signal)" opacity=".28"/>`
+      : `<rect x="${X}" y="${y(x.v)}" width="${bw}" height="${B - y(x.v)}" rx="${bw / 2}" fill="var(--signal)"/>`;
+    if (x.D === 25) g += `<text x="${X}" y="${H - 4}" font-size="9" fill="var(--muted)">${x.date.getMonth() + 1}/25</text>`;
+  });
+  const li = days.indexOf(low);
+  g += `<circle cx="${li * step + bw / 2}" cy="${y(low.v) - 6}" r="3" fill="var(--signal-2)"/>`;
+  document.getElementById('duskStrip').innerHTML = g;
+})();
+
+/* 案2：細い線1本＋給料の前の点に数字 */
+(function () {
+  const W = 316, H = 150, B = 128, T = 18, n = days.length, x = i => i / (n - 1) * W, y = v => B - (v - FLOOR) / (max - FLOOR) * (B - T);
+  const ti = days.findIndex(d => d.future);
+  const path = (a) => a.map(([i, d], k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.v).toFixed(1)}`).join('');
+  const all = days.map((d, i) => [i, d]);
+  let g = `<line x1="0" x2="${W}" y1="${B}" y2="${B}" stroke="var(--rule)"/><text x="0" y="${H - 6}" font-size="10" fill="var(--muted)">目盛りは50万円から</text>`;
+  g += `<path d="${path(all.slice(0, ti + 1))}" fill="none" stroke="var(--ink)" stroke-width="1.25"/>`;
+  g += `<path d="${path(all.slice(ti))}" fill="none" stroke="var(--ink)" stroke-width="1.25" stroke-dasharray="2 3"/>`;
+  days.forEach((d, i) => { if (d.trough && i > 0) g += `<circle cx="${x(i)}" cy="${y(d.v)}" r="2.5" fill="var(--paper)" stroke="var(--ink)"/><text x="${x(i)}" y="${y(d.v) + 14}" font-size="10" text-anchor="${i === days.length - 1 ? 'end' : 'middle'}" fill="var(--ink-2)" font-family="Sentient, serif">${(d.v / 10000).toFixed(1)}万</text>`; });
+  g += `<line x1="${x(ti)}" x2="${x(ti)}" y1="${T - 8}" y2="${B}" stroke="var(--signal)" stroke-width=".8"/><text x="${x(ti) + 4}" y="${T - 2}" font-size="10" fill="var(--signal)">今日</text>`;
+  document.getElementById('atelierLine').innerHTML = g;
+})();
+
+/* 案3：墨の階段線 */
+(function () {
+  const W = 324, B = 112, T = 6, n = days.length, x = i => i / (n - 1) * W, y = v => B - (v - FLOOR) / (max - FLOOR) * (B - T);
+  const ti = days.findIndex(d => d.future);
+  let d = '';
+  days.forEach((p, i) => { d += i ? `H${x(i).toFixed(1)}V${y(p.v).toFixed(1)}` : `M0,${y(p.v).toFixed(1)}`; });
+  let g = `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  g += `<rect x="${x(ti)}" y="0" width="${W - x(ti)}" height="${B}" fill="var(--paper)" opacity=".55"/>`;
+  g += `<line x1="0" x2="${W}" y1="${B}" y2="${B}" stroke="var(--ink)" stroke-width="1"/>`;
+  g += `<text x="0" y="${B + 14}" font-size="11" fill="var(--ink)" font-family="Archivo Narrow, sans-serif">今日 12/26 から先は見込み（目盛りは50万円から）</text>`;
+  document.getElementById('broadLine').innerHTML = g;
+})();
+</script>
+</body>
+</html>

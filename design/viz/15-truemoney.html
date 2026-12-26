@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>真のお金の箱 4案（SCRUM WALLET）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@700&display=swap">
+<style>
+/* Hallmark · checked: 2026-12-26 · genre: editorial (inferred) · shape: app screen · prototype · data: demo
+ * critique: the gold ring and the shared .tile class (border, pointer cursor) made a static figure read as a button; each option here marks it by size and colour only, flat like its neighbours */
+:root{
+  --bg:#F2F4F1; --surface:#FFFFFF; --ink:#1F2A44; --sub:#5C6679; --line:#DCE1E2; --page-ink:#1F2A44; --page-sub:#5C6679;
+  --moss:#4F6B2A; --moss-bg:#EEF2E6; --seiheki:#2F6B6C; --seiheki-bg:#E6F0EF; --kin:#8A6526; --kin-bg:#F5EFE3; --gold:#B88A3B;
+  --font:"Roboto","Noto Sans JP",system-ui,sans-serif; --head:"Zen Kaku Gothic New","Noto Sans JP",sans-serif;
+}
+*{ box-sizing:border-box; margin:0; }
+html, body{ overflow-x:clip; }
+body{ font-family:var(--font); color:var(--page-ink); background:var(--bg); padding:24px 16px 48px; line-height:1.55; }
+header{ max-width:1100px; margin:0 auto 16px; }
+h1{ font-family:var(--head); font-size:20px; }
+header p{ color:var(--page-sub); font-size:13.5px; margin-top:4px; max-width:780px; }
+.grid{ max-width:1100px; margin:0 auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:24px 20px; }
+h2{ font-family:var(--head); font-size:15px; }
+.why{ font-size:12.5px; color:var(--page-sub); margin:2px 0 8px; min-height:3.2em; }
+.row{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.t{ background:var(--surface); border-radius:16px; padding:10px; display:flex; flex-direction:column; min-width:0; cursor:default; }
+.t span{ font-size:11px; color:var(--sub); line-height:1.3; }
+.t b{ font-size:17px; font-weight:700; margin-top:4px; white-space:nowrap; }
+.t small{ font-size:10px; color:var(--sub); line-height:1.3; margin-top:2px; }
+.now{ height:3px; border-radius:2px; margin-top:10px; }
+.now span{ display:block; }
+.legend{ font-size:11px; color:var(--sub); margin-top:4px; display:flex; align-items:center; gap:8px; }
+.legend i{ display:inline-block; width:2px; height:12px; }
+/* A 墨だけ */
+.a .main b{ font-size:21px; }
+/* B 苔色 */
+.b .main{ background:var(--moss-bg); } .b .main b{ color:var(--moss); font-size:19px; }
+/* C 青碧 */
+.c .main{ background:var(--seiheki-bg); } .c .main b{ color:var(--seiheki); font-size:19px; }
+/* D 金を文字に */
+.d .main{ background:var(--kin-bg); } .d .main b{ color:var(--kin); font-size:19px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>真のお金の箱 4案</h1>
+  <p>4案とも、金色の縁と「押せる見た目」をやめます。原因は縁だけでなく、記入画面のボタンと同じ部品（枠線・指のカーソル）を使っていたことでした。ここでは枠も影もなく、ほかの2つと同じ平らな箱にして、文字の大きさと色だけで目立たせます。グラフの「今日」の線も同じ色にそろえます。</p>
+</header>
+<div class="grid">
+  <section class="a"><h2>A　墨だけ（色を足さない）</h2><p class="why">色は使わず、数字を一回り大きくするだけ。いちばん静かで、アプリの紺1色のまま。</p>
+    <div class="row"><div class="t"><span>今の口座残高</span><b>¥1,005,286</b><small>12/26 時点</small></div><div class="t main"><span>真のお金</span><b>¥699,038</b><small>1/24（給料の前）の見込み</small></div><div class="t"><span>毎月の増え方</span><b>+6.9万</b><small>このままなら（見込み）</small></div></div>
+    <div class="legend"><i style="background:var(--ink)"></i>グラフの「今日」の線：紺</div></section>
+  <section class="b"><h2>B　苔色（おすすめ）</h2><p class="why">ロゴの若草 #8DA36B を文字に使える濃さにした苔色 #4F6B2A。「残る・育つお金」に合う。地は同じ色をごく薄く。赤や緑の「増減」の色とはぶつからない濃さ。</p>
+    <div class="row"><div class="t"><span>今の口座残高</span><b>¥1,005,286</b><small>12/26 時点</small></div><div class="t main"><span>真のお金</span><b>¥699,038</b><small>1/24（給料の前）の見込み</small></div><div class="t"><span>毎月の増え方</span><b>+6.9万</b><small>このままなら（見込み）</small></div></div>
+    <div class="legend"><i style="background:var(--moss)"></i>グラフの「今日」の線：苔色</div></section>
+  <section class="c"><h2>C　青碧（せいへき）</h2><p class="why">紺に近い落ち着いた青緑 #2F6B6C。紺の文字と並べても浮かず、少し涼しい印象。</p>
+    <div class="row"><div class="t"><span>今の口座残高</span><b>¥1,005,286</b><small>12/26 時点</small></div><div class="t main"><span>真のお金</span><b>¥699,038</b><small>1/24（給料の前）の見込み</small></div><div class="t"><span>毎月の増え方</span><b>+6.9万</b><small>このままなら（見込み）</small></div></div>
+    <div class="legend"><i style="background:var(--seiheki)"></i>グラフの「今日」の線：青碧</div></section>
+  <section class="d"><h2>D　金を文字にだけ</h2><p class="why">今の金色を縁ではなく文字に。読める濃さに落とした #8A6526。今の雰囲気にいちばん近い。</p>
+    <div class="row"><div class="t"><span>今の口座残高</span><b>¥1,005,286</b><small>12/26 時点</small></div><div class="t main"><span>真のお金</span><b>¥699,038</b><small>1/24（給料の前）の見込み</small></div><div class="t"><span>毎月の増え方</span><b>+6.9万</b><small>このままなら（見込み）</small></div></div>
+    <div class="legend"><i style="background:var(--gold)"></i>グラフの「今日」の線：金</div></section>
+</div>
+</body>
+</html>
