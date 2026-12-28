@@ -2,7 +2,7 @@
 import { store } from '../store.js';
 import { esc, fmt, yen, sum, today, parse, iso, lastDay, ym, md, icon, seg, onSeg } from '../ui.js';
 import { byId, viaOf, effects } from '../money.js';
-import { txRow, txSheet } from './common.js';
+import { txRow, txSheet, searchSheet } from './common.js';
 
 export default function spend(root) {
   const t0 = parse(today());
@@ -25,12 +25,15 @@ export default function spend(root) {
   const catOf = t => byId('categories', t.category_id) || { name: '未分類', color: '#8A93A0' };
   const fill = t => catOf(t).color;
   const showAmt = () => store.settings.cal_amount !== false;
-  const short = v => v >= 100000 ? `${Math.round(v / 10000)}万` : fmt(v);
+  // カレンダーの金額は5文字までに縮める（12px で枠に収めるため）：9,800／1.3万／12万
+  const short = v => v >= 100000 ? `${Math.round(v / 10000)}万` : v >= 10000 ? `${(v / 10000).toFixed(1).replace(/\.0$/, '')}万` : fmt(v);
 
   root.innerHTML = `
+    <div id="review"></div>
     <div class="pad row" style="padding-top:6px;flex-wrap:wrap">
       <div class="pager"><button class="icon-btn" id="prev" aria-label="前の月">${icon('chevron_left')}</button><b id="mon"></b><button class="icon-btn" id="next" aria-label="次の月">${icon('chevron_right')}</button></div>
       <div id="planSeg"></div>
+      <button class="icon-btn" id="find" aria-label="記入を探す">${icon('search')}</button>
     </div>
     <div class="pad" id="basisSeg" style="padding-top:2px"></div>
     <div class="pad" style="padding-top:4px"><span class="label" id="hl"></span><div class="big" id="big"></div><div id="split"></div></div>
@@ -49,9 +52,12 @@ export default function spend(root) {
     const pool = S.cat ? monthTx().filter(t => t.category_id === S.cat) : monthTx();
     const byDay = d3.group(pool, t => +dk(t).slice(8));
     const max = d3.max([...byDay.values()], a => sum(a, t => +t.amount)) || 1;
-    const hi = S.cat ? (byId('categories', S.cat)?.color || '#1F2A44') : '#1F2A44';
-    const color = S.cat ? d3.scaleLinear().domain([0, max]).range(['#FFFFFF', hi]).interpolate(d3.interpolateLab)
-                        : d3.scaleLinear().domain([0, max * .35, max]).range(['#FFFFFF', '#7FB3C8', '#1F2A44']).interpolate(d3.interpolateLab);
+    // 色の濃さ＝金額。地の色と、いちばん多い日の色は CSS から（ダークモードでは暗い地 → 明るい色）
+    const css = getComputedStyle(document.documentElement), tk = (k, d) => css.getPropertyValue(k).trim() || d;
+    const lo = tk('--cal-lo', '#FFFFFF'), mid = tk('--cal-mid', '#7FB3C8'), top = tk('--cal-hi', '#1F2A44');
+    const hi = S.cat ? (byId('categories', S.cat)?.color || top) : top;
+    const color = S.cat ? d3.scaleLinear().domain([0, max]).range([lo, hi]).interpolate(d3.interpolateLab)
+                        : d3.scaleLinear().domain([0, max * .35, max]).range([lo, mid, top]).interpolate(d3.interpolateLab);
     $('#grad').style.background = `linear-gradient(90deg, ${color(0)}, ${color(max * .5)}, ${color(max)})`;
     const cal = $('#cal'); cal.classList.toggle('compact', view() === 'both'); cal.classList.toggle('noamt', !showAmt());
     const first = new Date(S.y, S.m, 1).getDay(), n = lastDay(S.y, S.m), td = today();
@@ -64,7 +70,7 @@ export default function spend(root) {
       const sel = S.from != null && d >= S.from && d <= (S.to ?? S.from), out = S.from != null && !sel;
       const ds = iso(new Date(S.y, S.m, d));
       h += `<button class="day ${ds === td ? 'today' : ''} ${plan ? 'planned' : ''} ${dark ? 'dark' : ''} ${sel ? 'sel' : ''} ${out ? 'out' : ''}" data-d="${d}" aria-pressed="${sel}"
-        aria-label="${S.m + 1}月${d}日 ${fmt(v)}円${plan ? '（予定を含む）' : ''}" style="background-color:${bg};--cell:${bg};color:${dark ? '#fff' : 'var(--ink)'}"><span class="n">${d}</span><span class="a">${v ? short(v) : ''}</span></button>`;
+        aria-label="${S.m + 1}月${d}日 ${fmt(v)}円${plan ? '（予定を含む）' : ''}" style="background-color:${bg};--cell:${bg};color:${dark ? '#FFFFFF' : '#1F2A44'}"><span class="n">${d}</span><span class="a">${v ? short(v) : ''}</span></button>`;
     }
     cal.innerHTML = h;
   }
@@ -88,10 +94,20 @@ export default function spend(root) {
           <span class="v num">${fmt(r.done + r.plan)}<small>${Math.round((r.done + r.plan) / total * 100)}%${r.plan ? '・予定あり' : ''}</small></span></button>`).join('')}`;
     };
     const catName = t => { const c = catOf(t); return { name: c.name, color: c.color || '#8A93A0', cat: t.category_id }; };
-    $('#bars').innerHTML = !data.length ? '<div class="empty">この期間の支出はありません。</div>' : S.cat
+    // 月の上限：上限を決めたカテゴリだけ、今月の出費（予定を含むかは上の切り替えに合わせる）と残り
+    const limits = S.cat ? [] : store.data.categories.filter(c => c.kind === 'spend' && !c.archived && +c.monthly_limit > 0).map(c => {
+      // 上限は、数え方の切り替えにかかわらず「使った日」で、予定も含めて数える（記入の画面と同じ）
+      const used = sum(store.data.txs.filter(t => t.kind === 'spend' && t.category_id === c.id && ym(t.date) === monthKey()), t => +t.amount), lim = +c.monthly_limit, r = used / lim;
+      return { c, used, lim, r, cls: r >= 1 ? 'over' : r >= .8 ? 'near' : '' };
+    }).sort((a, b) => b.r - a.r);
+    const limHtml = limits.length ? `<div class="cb-h">月の上限<span class="label">使った日で・予定も含む</span></div>${limits.map(({ c, used, lim, r, cls }) => `<div class="lim ${cls}">
+      <span class="nm"><i style="background:${c.color}"></i>${esc(c.name)}</span>
+      <span class="tr" role="img" aria-label="${esc(c.name)} 上限 ${fmt(lim)}円のうち ${fmt(used)}円（${Math.round(r * 100)}%）"><b style="width:${Math.min(1, r) * 100}%;background:${c.color}"></b></span>
+      <span class="v num">${r >= 1 ? `${fmt(used - lim)} 超え` : `あと ${fmt(lim - used)}`}<small>${fmt(used)} / ${fmt(lim)}</small></span></div>`).join('')}` : '';
+    $('#bars').innerHTML = limHtml + (!data.length ? '<div class="empty">この期間の支出はありません。</div>' : S.cat
       ? group('払い方', rowsOf(data, t => t.card_id || t.account_id, t => ({ name: viaOf(t).name, color: viaOf(t).color || '#8A93A0' })), () => 'disabled')
       : group('ふだんの出費', rowsOf(data.filter(t => !t.recurring_id), t => t.category_id || '-', catName), r => `data-cat="${r.cat || ''}"`)
-        + group('決まっている出費（家賃・サブスクなど）', rowsOf(data.filter(t => t.recurring_id), t => t.category_id || '-', catName), r => `data-cat="${r.cat || ''}"`);
+        + group('決まっている出費（家賃・サブスクなど）', rowsOf(data.filter(t => t.recurring_id), t => t.category_id || '-', catName), r => `data-cat="${r.cat || ''}"`));
     $('#bars').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { S.cat = b.dataset.cat || null; S.hit = null; render(); });
   }
 
@@ -124,7 +140,7 @@ export default function spend(root) {
     const note = t => { const c = credit(t); if (!c) return ''; return S.basis === 'out' ? `・${md(t.date)}に使った` : `・${md(c.date)}に${c.date > today() ? '落ちる' : '落ちた'}`; };
     $('#rows').innerHTML = list.length ? list.map(t => txRow(t, true).replace('class="r ', `class="r ${t.id === S.hit ? 'hit ' : ''}`).replace('</small>', `${note(t)}</small>`)).join('') : '<div class="empty">支出はありません。</div>';
     root.querySelectorAll('[data-tx]').forEach(r => r.onclick = () => txSheet(r.dataset.tx));
-    const hit = root.querySelector('.r.hit'); if (hit) { hit.style.background = '#EEF4F7'; hit.scrollIntoView({ block: 'nearest' }); }
+    const hit = root.querySelector('.r.hit'); if (hit) { hit.style.background = 'var(--soft-2)'; hit.scrollIntoView({ block: 'nearest' }); }
   }
 
   function render() {
@@ -144,7 +160,32 @@ export default function spend(root) {
   };
   $('#chips').onclick = e => { const c = e.target.closest('[data-clear]'); if (!c) return; if (c.dataset.clear === 'date') S.from = S.to = null; else S.cat = null; S.hit = null; render(); };
   const shift = n => { const d = new Date(S.y, S.m + n, 1); S.y = d.getFullYear(); S.m = d.getMonth(); S.from = S.to = null; S.hit = null; render(); };
+  $('#find').onclick = searchSheet;
   $('#prev').onclick = () => shift(-1); $('#next').onclick = () => shift(1);
+  /** 月の振り返り：月の初め（1〜10日）に、先月の出費を1枚のカードにまとめる。閉じたらその月はもう出さない。端末の中だけで作る */
+  function drawReview() {
+    const box = $('#review'), td = today();
+    const prev = new Date(t0.getFullYear(), t0.getMonth() - 1, 1), key = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+    const before = new Date(t0.getFullYear(), t0.getMonth() - 2, 1), key2 = `${before.getFullYear()}-${String(before.getMonth() + 1).padStart(2, '0')}`;
+    const SEEN = 'wallet.review.closed';
+    if (+td.slice(8) > 10 || localStorage.getItem(SEEN) === key) { box.innerHTML = ''; return; }
+    const of = k => store.data.txs.filter(t => !t.planned && ym(t.date) === k);
+    const sp = of(key).filter(t => t.kind === 'spend'), total = sum(sp, t => +t.amount);
+    if (!total) { box.innerHTML = ''; return; }
+    const total2 = sum(of(key2).filter(t => t.kind === 'spend'), t => +t.amount);
+    const income = sum(of(key).filter(t => t.kind === 'income'), t => +t.amount);
+    const cats = [...d3.rollup(sp, a => sum(a, t => +t.amount), t => t.category_id || '-')].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const diff = total - total2, M = prev.getMonth() + 1;
+    box.innerHTML = `<section class="card review" aria-labelledby="rvT">
+      <div class="row"><h2 id="rvT" class="rv-t">${M}月のふりかえり</h2><button class="icon-btn" id="rvX" aria-label="${M}月のふりかえりを閉じる">${icon('close')}</button></div>
+      <div class="rv-big"><span class="label">出費</span><b class="num">${yen(total)}</b>${total2 ? `<span class="rv-diff ${diff > 0 ? 'up' : 'down'}">${before.getMonth() + 1}月より ${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))}</span>` : ''}</div>
+      <div class="rv-cats">${cats.map(([id, v]) => { const c = byId('categories', id) || { name: '未分類', color: '#8A93A0' }; return `<div><i style="background:${c.color}"></i><span>${esc(c.name)}</span><span class="num">${fmt(v)}</span><span class="num muted">${Math.round(v / total * 100)}%</span></div>`; }).join('')}</div>
+      ${income ? `<p class="muted" style="margin-top:6px">入ったお金 ${yen(income)}・${income - total >= 0 ? `${yen(income - total)} 残りました` : `${yen(total - income)} 多く使いました`}（予定は含めていません）</p>` : ''}
+      <button class="btn text" id="rvGo">${M}月の明細を見る</button></section>`;
+    $('#rvX').onclick = () => { localStorage.setItem(SEEN, key); box.innerHTML = ''; };
+    $('#rvGo').onclick = () => { S.y = prev.getFullYear(); S.m = prev.getMonth(); S.from = S.to = null; S.cat = null; render(); };
+  }
+  drawReview();
   requestAnimationFrame(render);
   return store.onChange(render);
 }

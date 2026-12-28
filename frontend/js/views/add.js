@@ -1,6 +1,6 @@
 /** add.js — 記入タブ（支出／収入／移動） */
 import { store, uid } from '../store.js';
-import { esc, fmt, yen, today, md, wd, addMonths, seg, onSeg, snack, sheet, icon, num, toAmount, once } from '../ui.js';
+import { esc, fmt, yen, today, md, wd, addMonths, seg, onSeg, snack, sheet, icon, num, toAmount, once, sum, ym } from '../ui.js';
 const PENDING = /^[\d０-９]+[.．][\d０-９]*$/;   // 「1.5」のあとに「万」を打つ途中
 import { confirmDue, setSkip } from '../recur.js';
 import { institutions, byId, viaOf, tripStatus, KIND_LABEL, catIcon } from '../money.js';
@@ -25,9 +25,14 @@ function lastAcct(pred, pick = t => t.account_id) {
 
 export default function add(root) {
   const L = last();
-  const f = { kind: 'spend', amount: '', date: today(), cat: L.spendCat || null, via: L.via || null, from: L.from || null, to: L.to || null,
+  const f = { kind: 'spend', amount: '', date: today(), cat: L.spendCat || null, via: L.via || null, from: L.from || null, fromCard: L.fromCard || null, to: L.to || null,
               fee: '', joint: false, pot: null, planned: false, memo: '', incCat: L.incCat || null, incAcc: L.incAcc || null,
               inst: null, change: false, auto: false, moreCat: false, moreWay: false, incAuto: false, incAccEdit: false };
+  // 明細の「同じ内容で記入」から来たとき：日付だけ今日にして、ほかを引き継ぐ（一度だけ）
+  try {
+    const p = JSON.parse(sessionStorage.getItem('wallet.prefill') || 'null'); sessionStorage.removeItem('wallet.prefill');
+    if (p) Object.assign(f, p, { date: today(), planned: false });
+  } catch { /* 読めなければ普通に開く */ }
 
   /** 移動の元を選んだら、その元から前回移した先を入れる（自動のとき） */
   const afterAcct = key => {
@@ -119,7 +124,7 @@ export default function add(root) {
       <label class="amount"><span>¥</span><input id="amt" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="金額" value="${f.amount ? fmt(f.amount) : ''}"></label>
       <div class="card stack">
         ${f.kind === 'spend' ? `
-          <div class="field"><span>カテゴリ</span>${catPicker}</div>
+          <div class="field"><span>カテゴリ</span>${catPicker}<p class="lim-note" id="limNote" aria-live="polite"></p></div>
           <div class="field"><span>払い方</span>${wayPicker}</div>
           <label class="switch">予定として記入（まだ使っていない）<input type="checkbox" id="planned" ${f.planned ? 'checked' : ''}></label>
           ${store.partner ? `<label class="switch"><span>${icon('favorite')} 共同財布（${esc(store.partner.profile.display_name)}さんにも見える）</span><input type="checkbox" id="joint" ${f.joint ? 'checked' : ''}></label>
@@ -135,13 +140,15 @@ export default function add(root) {
         ` : ''}
         ${f.kind === 'move' ? `
           ${pairs.length ? `<div class="field"><span>よく使う移動</span><div class="chips">${pairs.map(([fr, to]) => `<button type="button" class="chip" data-pair="${fr}|${to}" aria-pressed="${f.from === fr && f.to === to}">${esc(byId('accounts', fr).name)} → ${esc(byId('accounts', to).name)}</button>`).join('')}</div></div>` : ''}
-          <div class="field"><span>どこから</span>${acctPick('from')}</div>
-          <div class="field"><span>どこへ</span>${f.from ? acctPick('to', f.from) : '<p class="muted">先に「どこから」を選んでください。</p>'}</div>
+          <div class="field"><span>どこから</span>${acctPick('from')}
+            ${D.cards.some(c => !c.archived) ? `<div class="chips from-card"><span class="label">カードからチャージ</span>${D.cards.filter(c => !c.archived).map(c => `<button type="button" class="chip" data-fromcard="${c.id}" aria-pressed="${f.fromCard === c.id}"><span class="material-symbols-rounded" style="font-size:16px;color:${c.color}" aria-hidden="true">credit_card</span>${esc(c.name)}</button>`).join('')}</div>` : ''}</div>
+          <div class="field"><span>どこへ</span>${f.from || f.fromCard ? acctPick('to', f.from) : '<p class="muted">先に「どこから」を選んでください。</p>'}</div>
+          ${f.fromCard ? (() => { const c = byId('cards', f.fromCard); return `<p class="muted">${c.kind === 'credit' ? `チャージした額は、${esc(c.name)}の引き落とし日に ${esc(byId('accounts', c.account_id)?.name || '')} から減ります。それまでは「カードの支払い」として真のお金から引きます。` : `チャージした額は、今日 ${esc(byId('accounts', c.account_id)?.name || '')} から減ります。`}出費には数えません（使ったときに数えます）。</p>`; })() : ''}
           <label class="field"><span>手数料（ATM など）</span><input class="input" id="fee" inputmode="numeric" placeholder="0" value="${f.fee}"></label>
-          <p class="muted">PayPay へのチャージや ATM での引き出しは「移動」です。合計のお金は変わらず、手数料だけが減ります。</p>
+          ${f.fromCard ? '' : '<p class="muted">PayPay へのチャージや ATM での引き出しは「移動」です。合計のお金は変わらず、手数料だけが減ります。クレジットカードからチャージしたときは、上の「カードからチャージ」を選びます。</p>'}
         ` : ''}
         <label class="field"><span>メモ（任意）</span><input class="input" id="memo" maxlength="60" value="${esc(f.memo)}"></label>
-        <button class="btn block" id="save">${icon('check')}記入する</button>
+        <div class="save-pin"><button class="btn block" id="save">${icon('check')}<span id="saveLbl">${saveLabel()}</span></button></div>
       </div>
       <h2 class="h2">最近の記入<small>記入した順・押すと詳細</small></h2>
       <div class="book">${recent.length ? recent.map(t => txRow(t, true)).join('') : '<div class="empty">まだ記入がありません。</div>'}</div>`;
@@ -153,7 +160,8 @@ export default function add(root) {
     const amt = root.querySelector('#amt');
     // 欄の文字は ui.js の共通処理（「1.5万」「8万」・全角）に任せ、ここでは読むだけ。「1.5」のように単位を待っている間は未入力とみなす
     const readAmt = el => PENDING.test(el.value) ? '' : (toAmount(el.value).v || '');
-    amt.oninput = () => { f.amount = readAmt(amt); };
+    amt.oninput = () => { f.amount = readAmt(amt); limNote(); const l = root.querySelector('#saveLbl'); if (l) l.textContent = saveLabel(); };
+    limNote();
     // 日付：押したらカレンダーを開く（パソコンの Chrome などは、透明な欄を押しても開かないため）。選んだらすぐ反映
     const dt = root.querySelector('#date');
     dt.closest('.datechip').addEventListener('click', e => { e.preventDefault(); try { dt.showPicker(); } catch { dt.focus(); } });
@@ -191,7 +199,13 @@ export default function add(root) {
       if (accs.length === 1) f[key] = accs[0].id; else if (!accs.some(a => a.id === f[key])) f[key] = null;
       afterAcct(key); draw();
     });
-    root.querySelectorAll('[data-acct]').forEach(b => b.onclick = () => { const [key, id] = b.dataset.acct.split('|'); f[key] = id; afterAcct(key); draw(); });
+    root.querySelectorAll('[data-acct]').forEach(b => b.onclick = () => { const [key, id] = b.dataset.acct.split('|'); f[key] = id; if (key === 'from') f.fromCard = null; afterAcct(key); draw(); });
+    // カードからチャージ：元の口座の代わりにカードを選ぶ。先は前回そのカードでチャージした先
+    root.querySelectorAll('[data-fromcard]').forEach(b => b.onclick = () => {
+      f.fromCard = f.fromCard === b.dataset.fromcard ? null : b.dataset.fromcard; f.from = null; f.fromInst = null;
+      if (f.fromCard && !f.to) { const v = lastAcct(t => t.kind === 'move' && t.card_id === f.fromCard, t => t.to_account_id); if (v) f.to = v; }
+      draw();
+    });
     root.querySelectorAll('[data-achange]').forEach(b => b.onclick = () => { f[b.dataset.achange + 'Edit'] = true; f.incAuto = false; draw(); });
     root.querySelectorAll('[data-pair]').forEach(b => b.onclick = () => { [f.from, f.to] = b.dataset.pair.split('|'); f.fromInst = f.toInst = null; draw(); });
     const p = root.querySelector('#planned'); if (p) p.onchange = () => { f.planned = p.checked; };
@@ -227,6 +241,20 @@ export default function add(root) {
     }));
   };
 
+  /** 記入ボタンの文字：金額が入っていれば「¥3,120 を記入」 */
+  function saveLabel() { return f.amount ? `${yen(+f.amount)} を記入` : '記入する'; }
+
+  /** 月の上限を決めたカテゴリを選んでいたら、その月の残りと、記入したあとの残りを出す */
+  function limNote() {
+    const el = root.querySelector('#limNote'); if (!el) return;
+    const c = f.kind === 'spend' && f.cat && byId('categories', f.cat), lim = +(c?.monthly_limit || 0);
+    if (!lim) { el.textContent = ''; el.className = 'lim-note'; return; }
+    const used = sum(store.data.txs.filter(t => t.kind === 'spend' && t.category_id === c.id && ym(t.date) === ym(f.date) && t.id !== f.txid), t => +t.amount);
+    const left = lim - used, after = left - (+f.amount || 0), M = +f.date.slice(5, 7);
+    el.textContent = `${c.name}の${M}月の上限：${left >= 0 ? `あと ${yen(left)}` : `${yen(-left)} 超えています`}${f.amount ? `　→ 記入すると ${after >= 0 ? `あと ${yen(after)}` : `${yen(-after)} 超え`}` : ''}`;
+    el.className = 'lim-note ' + (after < 0 ? 'over' : after < lim * .2 ? 'near' : '');
+  }
+
   async function save() {
     if (!f.amount) { snack('金額を入力してください。'); root.querySelector('#amt').focus(); return; }
     f.txid ||= uid();   // この記入の番号。保存できるまで同じ番号で送るので、送り直しても1件になる
@@ -242,15 +270,15 @@ export default function add(root) {
       Object.assign(base, { category_id: f.incCat, account_id: f.incAcc, planned: f.planned });
     }
     if (f.kind === 'move') {
-      if (!f.from || !f.to || f.from === f.to) { snack('移動の元と先を選んでください。'); return; }
-      Object.assign(base, { account_id: f.from, to_account_id: f.to, fee: +f.fee || 0, planned: false });
+      if (!(f.from || f.fromCard) || !f.to || f.from === f.to) { snack('移動の元と先を選んでください。'); return; }
+      Object.assign(base, f.fromCard ? { account_id: null, card_id: f.fromCard } : { account_id: f.from }, { to_account_id: f.to, fee: +f.fee || 0, planned: false });
     }
     try {
       const row = await store.add('txs', base);
-      localStorage.setItem(LAST, JSON.stringify({ spendCat: f.cat, via: f.via, incCat: f.incCat, incAcc: f.incAcc, from: f.from, to: f.to }));
+      localStorage.setItem(LAST, JSON.stringify({ spendCat: f.cat, via: f.via, incCat: f.incCat, incAcc: f.incAcc, from: f.from, fromCard: f.fromCard, to: f.to }));
       Object.assign(f, { txid: null, quick: '', quickHit: '', amount: '', memo: '', joint: false, pot: null, planned: false, fee: '', recurring: null, date: today(), inst: null, change: false, auto: false, moreCat: false, moreWay: false, incAuto: false, incAccEdit: false, fromInst: null, toInst: null, incAccInst: null });
       draw();
-      snack('記入しました。', { label: '取り消す', run: () => store.del('txs', row.id).then(draw) });
+      snack(row._pending ? '電波がないので端末に取っておきました。つながったら送ります。' : '記入しました。', { label: '取り消す', run: () => store.del('txs', row.id).then(draw) });
       if (base.kind === 'income' && base.recurring_id) askTrips();
     } catch (e) { snack(e.message); }
   }

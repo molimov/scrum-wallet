@@ -31,6 +31,13 @@ export function cardCycle(card, date) {
 export function effects(tx) {
   const out = [];
   if (tx.kind === 'income') out.push({ account: tx.account_id, date: tx.date, amt: +tx.amount });
+  if (tx.kind === 'move' && tx.card_id) {   // カードからのチャージ（PayPay・交通系IC など）：残高はその日に増え、カードの口座からは引き落とし日に減る
+    out.push({ account: tx.to_account_id, date: tx.date, amt: +tx.amount });
+    const card = byId('cards', tx.card_id), amt = -(+tx.amount + +(tx.fee || 0));
+    if (card?.kind === 'debit') out.push({ account: card.account_id, date: tx.date, amt, card: card.id });
+    else if (card) { const { due, closing } = cardCycle(card, tx.date); out.push({ account: card.account_id, date: due, amt, card: card.id, closing, credit: true }); }
+    return out;
+  }
   if (tx.kind === 'move') {
     out.push({ account: tx.account_id, date: tx.date, amt: -(+tx.amount + +(tx.fee || 0)) });
     out.push({ account: tx.to_account_id, date: tx.date, amt: +tx.amount });
@@ -66,7 +73,7 @@ export function balances(asOf = today()) {
 export function cardPending(asOf = today()) {
   const out = [];
   for (const tx of store.data.txs) {
-    if (tx.planned || tx.kind !== 'spend' || !tx.card_id) continue;
+    if (tx.planned || !['spend', 'move'].includes(tx.kind) || !tx.card_id) continue;   // カードからのチャージも引き落とし待ち
     for (const e of effects(tx)) if (e.credit && e.date > asOf) out.push({ ...e, tx, closed: e.closing < asOf });
   }
   return out;
@@ -143,7 +150,7 @@ function usualEvents(until, account) {
 export function cardOwed(asOf, account = null) {
   const until = asOf < today() ? asOf : today(), out = [];
   for (const tx of store.data.txs) {
-    if (tx.kind !== 'spend' || tx.date > until) continue;
+    if (!['spend', 'move'].includes(tx.kind) || tx.date > until) continue;
     for (const e of effects(tx)) if (e.credit && e.date > asOf && (!account || e.account === account)) out.push({ tx, due: e.date, amt: -e.amt, card: e.card });
   }
   return out.sort((a, b) => a.due.localeCompare(b.due));
@@ -200,7 +207,7 @@ export function forecast(until) {
   // 記入済みの取引のうち、未来に効くもの（クレカの引き落とし・予定・先の日付の移動）
   for (const tx of store.data.txs) {
     for (const e of effects(tx)) {
-      if (tx.kind === 'move') { if (!tx.planned) push(e.date, e.amt, moveLabel(tx), 'move', e.account, tx); continue; }
+      if (tx.kind === 'move') { if (!tx.planned) push(e.date, e.amt, e.credit ? `${byId('cards', e.card)?.name} 引き落とし` : moveLabel(tx), e.credit ? 'card' : 'move', e.account, tx); continue; }
       if (tx.planned && e.date <= t) {                 // 日付を過ぎた予定は、記入し直すまで数えない（額を聞いている途中の繰り返しだけ、明日の見込みにする）
         if (tx.recurring_id) push(addDays(t, 1), e.amt, txLabel(tx), tx.kind === 'income' ? 'income' : 'fixed', e.account, tx);
         continue;
@@ -223,8 +230,9 @@ export function forecast(until) {
   return ev.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export const txLabel = tx => tx.memo || (tx.recurring_id && byId('recurrings', tx.recurring_id)?.name) || byId('categories', tx.category_id)?.name || (tx.kind === 'income' ? '収入' : '支出');
-const moveLabel = tx => `${accountName(tx.account_id)} → ${accountName(tx.to_account_id)}`;
+export const txLabel = tx => tx.memo || (tx.kind === 'move' && tx.card_id ? `${accountName(tx.to_account_id)}へチャージ` : '') || (tx.recurring_id && byId('recurrings', tx.recurring_id)?.name) || byId('categories', tx.category_id)?.name || (tx.kind === 'income' ? '収入' : '支出');
+const moveLabel = tx => `${tx.card_id ? (byId('cards', tx.card_id)?.name ?? '（削除済み）') : accountName(tx.account_id)} → ${accountName(tx.to_account_id)}`;
+export const fromName = tx => tx.card_id ? (byId('cards', tx.card_id)?.name ?? '（削除済み）') : accountName(tx.account_id);
 
 /**
  * from〜until の残高の動き（account = 口座 id、null なら全口座の合計）。
@@ -239,7 +247,7 @@ export function ledger(from, until, account = null) {
     for (const e of effects(tx)) {
       const a = byId('accounts', e.account);
       if (!a || !hit(e.account) || e.date <= a.opening_date || e.date <= from || e.date > t || e.date > until) continue;
-      const kind = tx.kind === 'move' ? 'move' : e.credit ? 'card' : tx.kind;
+      const kind = e.credit ? 'card' : tx.kind === 'move' ? 'move' : tx.kind;
       raw.push({ date: e.date, amt: e.amt, kind, future: false, tx,
                  label: kind === 'card' ? `${byId('cards', e.card)?.name} 引き落とし` : kind === 'move' ? moveLabel(tx) : txLabel(tx) });
     }

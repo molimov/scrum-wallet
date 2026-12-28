@@ -139,7 +139,8 @@ create table if not exists public.categories (
   color    text not null default '#5C6679' check (color ~ '^#[0-9A-Fa-f]{6}$'),
   icon     text check (icon ~ '^[a-z0-9_]{1,40}$'),  -- Material Symbols の名前（空なら名前から推す）
   sort     int  not null default 0,
-  archived boolean not null default false
+  archived boolean not null default false,
+  monthly_limit bigint check (monthly_limit is null or monthly_limit between 1 and 100000000)  -- 月の上限（円）。空なら上限なし
 );
 
 -- ---------- 取り分け（共同財布の中身） ----------
@@ -178,7 +179,7 @@ create table if not exists public.txs (
   amount      bigint not null check (amount > 0),
   category_id uuid references public.categories(id) on delete set null,
   account_id  uuid references public.accounts(id) on delete restrict, -- 支出: 払った口座／収入: 入金先／移動: 出どころ
-  card_id     uuid references public.cards(id) on delete restrict,    -- 支出をカードで払ったとき
+  card_id     uuid references public.cards(id) on delete restrict,    -- 支出をカードで払ったとき／カードからチャージしたとき（移動）
   to_account_id uuid references public.accounts(id) on delete restrict, -- 移動先
   fee         bigint not null default 0 check (fee >= 0),             -- 移動の手数料（ATM など）
   planned     boolean not null default false,  -- 予定（まだ使っていない）
@@ -187,9 +188,11 @@ create table if not exists public.txs (
   memo        text not null default '' check (char_length(memo) <= 4000),  -- 端末で暗号化した文字列（e1:iv:暗号文）。frontend/js/crypto.js
   recurring_id uuid,
   created_at  timestamptz not null default now(),
-  check ( (kind = 'spend'  and (account_id is not null) <> (card_id is not null))
+  constraint txs_kind_check check ( (kind = 'spend'  and (account_id is not null) <> (card_id is not null))
        or (kind = 'income' and account_id is not null and card_id is null)
-       or (kind = 'move'   and account_id is not null and to_account_id is not null and account_id <> to_account_id) )
+       or (kind = 'move'   and to_account_id is not null and (
+             (account_id is not null and card_id is null and account_id <> to_account_id)   -- 口座 → 口座
+          or (account_id is null and card_id is not null))) )                              -- カード → 口座（カードからチャージ）
 );
 create index if not exists txs_user_date on public.txs(user_id, date);
 

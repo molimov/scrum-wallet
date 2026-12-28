@@ -3,7 +3,7 @@ import { store } from '../store.js';
 import { esc, fmt, yen, sum, today, ym, md, wd, seg, onSeg, sheet, snack, icon, once } from '../ui.js';
 import { potBalance, tripStatus, byId, accountName } from '../money.js';
 import { txRow, txSheet } from './common.js';
-import { ball, play, picture, SCENES, sceneSrc } from '../bank.js';
+import { play, picture, SCENES, sceneSrc } from '../bank.js';
 
 const rolled = new Set();   // 同じ月の処理を二重に走らせない
 let justIn = null;           // 積み立てた直後の { id, mine, hers }（貯金箱に金貨が落ちる動きを一度だけ出す）
@@ -76,8 +76,7 @@ export default function pair(root) {
         return `<div class="card trip-card">
           <div class="row"><b style="font-family:var(--display)">${esc(p.name)}</b><span class="label">${p.due_date ? `${md(p.due_date)} まで` : ''}</span></div>
           ${p.scene ? picture({ pot: p, ratio: s.total / target, fromRatio: from ? (from.mine + from.hers) / target : null }) : `<button type="button" class="pic-empty" data-edit="${p.id}">${icon('image')}行き先の絵を選ぶ</button>`}
-          <div class="ball-wrap ${from ? 'just' : ''}">${ball({ mine: s.mine, hers: s.hers, target, from, label: p.name + '：' })}</div>
-          <div class="row"><span class="big" style="font-size:26px">${yen(s.total)}</span><span class="label">目標 ${yen(target)}</span></div>
+          <div class="arch-row">${arch(s, target, her)}<div class="grow"><span class="big" style="font-size:26px">${yen(s.total)}</span><span class="label" style="display:block">目標 ${yen(target)}</span></div><span class="trip-pct num">${Math.min(100, Math.floor(s.total / target * 100))}<small>%</small></span></div>
           <div class="legend" style="padding:6px 0 0"><span><i style="--c:var(--me)"></i>あなた ${fmt(s.mine)}</span><span><i style="--c:var(--her)"></i>${esc(her)} ${fmt(s.hers)}</span></div>
           <p class="muted" style="margin-top:6px">${s.left ? `あと ${yen(s.left)}${s.monthly ? `・一人 月 ${yen(s.monthly)} で間に合います` : ''}` : '目標に届きました。'}　${esc(accountName(p.account_id))} から積み立て中</p>
           <div class="row" style="justify-content:flex-end;gap:6px;margin-top:6px"><button class="btn text" data-edit="${p.id}">編集</button><button class="btn tonal" data-in="${p.id}">積み立てる</button></div>
@@ -194,7 +193,7 @@ export default function pair(root) {
 }
 
 /* ---------- 取り分けを作る・編集する ---------- */
-function potSheet(kind, pot, joinFrom) {
+export function potSheet(kind, pot, joinFrom) {
   const isNew = !pot;
   const banks = store.data.accounts.filter(a => !a.archived);
   pot = pot || { name: joinFrom?.name || (kind === 'date' ? '普段のデート' : ''), account_id: banks[0]?.id, target: joinFrom?.target || (kind === 'date' ? 30000 : ''), due_date: joinFrom?.due_date || '', scene: joinFrom?.scene || null };
@@ -259,4 +258,16 @@ function moveSheet(pot) {
     });
     dlg.querySelector('#back').onclick = once(async () => { if (!val()) return; await store.add('pot_moves', { pot_id: pot.id, date: today(), amount: -val(), note: '口座に戻す' }); close(); snack('口座に戻しました。'); });
   });
+}
+
+/** 二人のアーチ：ロゴと同じ並び。一人の分（目標の半分）を3つに分け、届いた分だけ丸が埋まる（紺＝あなた、若草＝相手）。
+ *  二人で目標に届いたら、真ん中に金貨が入る */
+function arch(s, target, her) {
+  const half = target / 2, n = v => Math.min(3, Math.floor((v / half) * 3 + 1e-9));
+  const me = n(s.mine), you = n(s.hers), done = s.total >= target;
+  const L = [[12, 46], [19, 34], [26.5, 22.5]], R = [[52, 46], [45, 34], [37.5, 22.5]];
+  const dot = ([x, y], on, c) => `<circle cx="${x}" cy="${y}" r="5.4" fill="${on ? c : 'none'}" stroke="${c}" stroke-width="${on ? 0 : 1.6}"/>`;
+  return `<svg class="arch" viewBox="0 0 64 64" role="img" aria-label="あなた ${me}/3、${esc(her)} ${you}/3${done ? '、目標に届きました' : ''}">
+    ${L.map((p, i) => dot(p, i < me, 'var(--me)')).join('')}${R.map((p, i) => dot(p, i < you, 'var(--her)')).join('')}
+    <circle cx="32" cy="42" r="7.6" fill="${done ? 'var(--gold)' : 'none'}" stroke="var(--gold)" stroke-width="${done ? 0 : 1.4}" stroke-dasharray="${done ? '' : '2 2.4'}"/></svg>`;
 }

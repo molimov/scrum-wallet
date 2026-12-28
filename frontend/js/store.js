@@ -198,6 +198,22 @@ async function selectAll(c, table) {
   }
 }
 
+/* ---------- 電波がないときの記入（送れなかった記入は、暗号化した形でこの端末に取っておき、つながったら送る） ---------- */
+const OUTBOX = () => `wallet.outbox.${store.me?.id || ''}`;
+const outbox = {
+  get() { try { return JSON.parse(localStorage.getItem(OUTBOX()) || '[]'); } catch { return []; } },
+  set(a) { a.length ? localStorage.setItem(OUTBOX(), JSON.stringify(a)) : localStorage.removeItem(OUTBOX()); },
+};
+const netFail = e => !navigator.onLine || /fetch|network|load failed|timed? ?out/i.test(e?.message || String(e || ''));
+async function tryInsert(c, table, sealed) {
+  let r; try { r = await c.from(table).insert(sealed).select().single(); } catch (e) { return { data: null, error: e }; }
+  if (r.error?.code === '23505') {   // もう届いていた
+    const again = await c.from(table).select('*').eq('id', sealed.id).maybeSingle();
+    if (again.data) return { data: again.data, error: null };
+  }
+  return r;
+}
+
 const live = {
   async load() {
     const c = await sb();
@@ -243,6 +259,12 @@ const live = {
     else store.keyState = store._vault ? 'restore' : 'new';
     await openAll();
     if (vault.unlocked()) await store.resealAll();
+    for (const it of outbox.get()) {   // まだ送れていない記入も、画面には出す
+      if (store.data[it.table].some(r => r.id === it.sealed.id)) continue;
+      const r = { ...it.sealed, user_id: user.id, _pending: true };
+      await fields.openRows(it.table, [r], store.data.pots);
+      store.data[it.table].push(r);
+    }
   },
 };
 
@@ -274,11 +296,13 @@ store.add = async function (table, row) {
   const have = this.data[table].find(r => r.id === row.id);
   if (have) return have;
   if (this.mode === 'demo') { const r = { user_id: this.me.id, created_at: new Date().toISOString(), ...row }; this.data[table].push(r); demo.save(); this.emit(); return r; }
+  const sealed = await sealRow(table, row);
   const c = await sb();
-  let { data, error } = await c.from(table).insert(await sealRow(table, row)).select().single();
-  if (error?.code === '23505') {
-    const again = await c.from(table).select('*').eq('id', row.id).maybeSingle();
-    if (again.data) { data = again.data; error = null; }
+  const { data, error } = navigator.onLine ? await tryInsert(c, table, sealed) : { data: null, error: new Error('offline') };
+  if (error && table === 'txs' && netFail(error)) {
+    outbox.set([...outbox.get(), { table, sealed }]);
+    const local = { user_id: this.me.id, created_at: new Date().toISOString(), ...row, _pending: true };
+    this.data[table].push(local); this.emit(); return local;
   }
   check(error, '保存');
   fields.keepPlain(table, data, row);
@@ -288,11 +312,21 @@ store.add = async function (table, row) {
 store.put = async function (table, id, patch) {
   const i = this.data[table].findIndex(r => r.id === id);
   if (this.mode === 'demo') { Object.assign(this.data[table][i], patch); demo.save(); this.emit(); return; }
+  if (this.data[table][i]?._pending) {   // まだ送れていない記入を直したら、送る中身も直す
+    const cur = Object.assign(this.data[table][i], patch), { _pending, user_id, created_at, ...plain } = cur;
+    const sealed = await sealRow(table, plain);
+    outbox.set(outbox.get().map(it => it.sealed.id === id ? { table, sealed } : it));
+    this.emit(); return;
+  }
   const c = await sb(); const { data, error } = await c.from(table).update(await sealRow(table, patch, this.data[table][i])).eq('id', id).select().single(); check(error, '更新');
   fields.keepPlain(table, data, patch, this.data[table][i]);
   this.data[table][i] = data; this.emit();
 };
 store.del = async function (table, id) {
+  if (this.data[table].find(r => r.id === id)?._pending) {
+    outbox.set(outbox.get().filter(it => it.sealed.id !== id));
+    this.data[table] = this.data[table].filter(r => r.id !== id); this.emit(); return;
+  }
   if (this.mode !== 'demo') { const c = await sb(); const { error } = await c.from(table).delete().eq('id', id); check(error, '削除'); }
   this.data[table] = this.data[table].filter(r => r.id !== id);
   if (this.mode === 'demo') demo.save();
@@ -383,3 +417,21 @@ store.trustPartnerKey = async function () {
   await this.load();
 };
 store.resetDemo = function () { localStorage.removeItem(DEMO_KEY); demo.load(); this.emit(); };
+
+/** 送れていない記入の件数と、送り直し（つながったとき・読み込んだあと） */
+store.pendingCount = function () { return this.mode === 'demo' || !this.me ? 0 : outbox.get().length; };
+store.flushOutbox = async function () {
+  if (this.mode === 'demo' || !this.me || this._flushing || !navigator.onLine) return;
+  const q = outbox.get(); if (!q.length) return;
+  this._flushing = true;
+  try {
+    const c = await sb(), left = [];
+    for (let k = 0; k < q.length; k++) {
+      const it = q[k], { data, error } = await tryInsert(c, it.table, it.sealed);
+      if (error) { left.push(it); if (netFail(error)) { left.push(...q.slice(k + 1)); break; } console.error(error); continue; }
+      const i = this.data[it.table].findIndex(r => r.id === data.id);
+      if (i >= 0) { const { _pending, ...plain } = this.data[it.table][i]; fields.keepPlain(it.table, data, plain); this.data[it.table][i] = data; }
+    }
+    outbox.set(left);
+  } finally { this._flushing = false; this.emit(); }
+};

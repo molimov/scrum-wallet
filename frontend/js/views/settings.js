@@ -3,8 +3,9 @@ import { store } from '../store.js';
 import { getSupabaseConfig, setSupabaseConfig } from '../config.js';
 import { KINDS, prefs, plan, deviceState, subscribe, unsubscribe, testLocal } from '../push.js';
 import { esc, fmt, yen, seg, onSeg, sheet, snack, icon, today , num, once } from '../ui.js';
-import { institutions, balances, byId, KIND_LABEL, DEDUCT_LABEL, deductOn, catIcon, freqLabel } from '../money.js';
+import { viaOf as viaName, institutions, balances, byId, KIND_LABEL, DEDUCT_LABEL, deductOn, catIcon, freqLabel } from '../money.js';
 import { setSkip } from '../recur.js';
+import { playIntro, pairNames } from '../intro.js';
 
 const COLORS = ['#0B6E4F', '#1A7F4B', '#BF0000', '#C23B22', '#F25C54', '#E0A458', '#B88A3B', '#6BA539', '#8DA36B', '#4FA3A5', '#5B8DB8', '#1F4E9C', '#1F2A44', '#9C7BC0', '#C76B8A', '#6C7A89', '#8A93A0', '#A67C52'];
 const swatches = cur => `<div class="swatches" role="radiogroup" aria-label="色">${COLORS.map(c => `<label style="--c:${c}" title="${c}"><input type="radio" name="color" value="${c}" ${c === cur ? 'checked' : ''} aria-label="${c}"></label>`).join('')}</div>`;
@@ -90,6 +91,7 @@ export default function settings(root) {
         ${[...D.recurrings].sort((a, b) => (a.freq === 'yearly') - (b.freq === 'yearly') || a.day - b.day).map(r => `<div class="list-item"><div class="grow">${esc(r.name)}<small>${freqLabel(r)}・${r.kind === 'income' ? '収入' : '支出'}${r.variable ? '・額はその日に確認' : ''}${r.active === false ? '・止めています' : ''}${(r.skips || []).filter(k => k >= today().slice(0, 7)).map(k => `・${+k.slice(5)}月はなし`).join('')}・${esc(r.card_id ? byId('cards', r.card_id)?.name : byId('accounts', r.account_id)?.name || '')}</small></div><span class="num">${fmt(r.amount)}</span><button class="btn text" data-rec="${r.id}">編集</button></div>`).join('') || '<p class="muted">まだありません。</p>'}
         <button class="btn tonal" id="addRec" style="margin-top:8px" ${D.accounts.length ? '' : 'disabled'}>${icon('add')}追加</button>
       </div>
+      ${yearlyTable(D.recurrings)}
 
       <h2 class="h2">カテゴリ</h2>
       <div class="card">
@@ -98,6 +100,12 @@ export default function settings(root) {
 
       <h2 class="h2">通知</h2>
       <div class="card stack" id="ntf"></div>
+
+      <h2 class="h2">書き出し<small>この端末に保存します</small></h2>
+      <div class="card"><div class="list-item"><div class="grow">記入をCSVで保存<small>日付・種類・カテゴリ・メモ・金額・口座やカード。Excel や Numbers で開けます。どこにも送りません</small></div><button class="btn text" id="csv">保存する</button></div></div>
+
+      <h2 class="h2">はじめの動画</h2>
+      <div class="card"><div class="list-item"><div class="grow">最初に開いたときの動画<small>約8秒。見終わるとこの画面に戻ります</small></div><button class="btn text" id="intro">最初から見る</button></div></div>
 
       <h2 class="h2">アカウント</h2>
       <div class="card stack">
@@ -147,6 +155,8 @@ export default function settings(root) {
     onSeg(root, 'pick', v => stage({ pick_mode: v }));
     root.querySelector('#calAmt').onchange = e => stage({ cal_amount: e.target.checked }, false);
     root.querySelector('#quickT').onchange = e => stage({ quick_text: e.target.checked }, false);
+    root.querySelector('#csv')?.addEventListener('click', exportCsv);
+    root.querySelector('#intro')?.addEventListener('click', () => playIntro({ names: pairNames() }));
     root.querySelector('#reset')?.addEventListener('click', () => { if (confirm('デモのデータを最初の状態に戻します。よろしいですか？')) { store.resetDemo(); snack('デモのデータを戻しました。'); } });
     root.querySelector('#pkAdd')?.addEventListener('click', once(async () => { try { await store.registerPasskey(); snack('この端末のパスキーを追加しました。'); } catch (e) { snack(e.message); } }));
     root.querySelector('#keys')?.addEventListener('click', async () => (await import('./keys.js')).keySheet());
@@ -312,12 +322,15 @@ function catSheet(c, kind) {
     <label class="field"><span>名前</span><input class="input" id="name" value="${esc(c.name)}" maxlength="16"></label>
     <div class="field"><span>アイコン</span>${iconPicker(catIcon(c))}</div>
     <div class="field"><span>色</span>${swatches(c.color)}</div>
+    ${c.kind === 'spend' ? `<label class="field"><span>月の上限（なくてもよい）</span><input class="input" id="limit" inputmode="numeric" autocomplete="off" value="${c.monthly_limit ? fmt(c.monthly_limit) : ''}" placeholder="例：40,000"><small class="muted">出費の画面に、今月あといくら使えるかを出します。8割を超えると色で知らせます</small></label>` : ''}
     <div class="row">${isNew ? '<span></span>' : '<button class="btn danger" id="del">非表示にする</button>'}<button class="btn" id="ok">保存</button></div>`,
   (dlg, close) => {
     dlg.querySelector('#ok').onclick = once(async () => {
       const row = { name: dlg.querySelector('#name').value.trim(), color: dlg.querySelector('input[name=color]:checked')?.value || c.color,
                     icon: dlg.querySelector('input[name=icon]:checked')?.value || null };
       if (!row.name) return;
+      const lim = dlg.querySelector('#limit');
+      if (lim && (num(lim.value) || null) !== (c.monthly_limit || null)) row.monthly_limit = num(lim.value) || null;   // 変えたときだけ送る
       isNew ? await store.add('categories', { ...row, kind: c.kind, sort: 99, archived: false }) : await store.put('categories', c.id, row); close(); snack(`${row.name}を保存しました。`);
     });
     dlg.querySelector('#del')?.addEventListener('click', once(async () => { await store.put('categories', c.id, { archived: true }); close(); }));
@@ -390,4 +403,33 @@ async function pairCheck(el) {
   if (!mine || !her.public_key) { el.innerHTML = `<p class="muted">${name}さんが鍵を作ると、共同の支出や旅行の積み立ての名前・メモが、${name}さんにも読めるようになります。</p>`; return; }
   el.innerHTML = `<div class="row"><span>二人の確認コード</span><b class="num">${esc(await pairCode(mine, her.public_key))}</b></div>
     <p class="muted">${name}さんの画面のコードと同じなら、二人の間に誰も入っていません。一度、並べて確かめてください。</p>`;
+}
+
+/** 記入を CSV にして、この端末に保存する（外には送らない）。口座番号などはもともと持っていない */
+function exportCsv() {
+  const KIND = { spend: '支出', income: '収入', move: '移動' };
+  const cell = v => { const x = String(v ?? ''); return /[",\n\r]/.test(x) || /^[=+\-@\t]/.test(x) ? `"${(/^[=+\-@\t]/.test(x) ? "'" : '') + x.replace(/"/g, '""')}"` : x; };   // 表計算の式として動かないように
+  const via = t => t.kind === 'spend' || t.card_id ? (viaName(t)?.name || '') : (byId('accounts', t.account_id)?.name || '');
+  const rows = [...store.data.txs].sort((a, b) => a.date.localeCompare(b.date)).map(t => [
+    t.date, KIND[t.kind] || t.kind, byId('categories', t.category_id)?.name || '', t.memo || '', Math.round(+t.amount),
+    via(t), t.to_account_id ? (byId('accounts', t.to_account_id)?.name || '') : '', t.fee || '', t.planned ? '予定' : '', t.joint ? '共同' : '']);
+  const csv = '\uFEFF' + [['日付', '種類', 'カテゴリ', 'メモ', '金額', '口座・カード', '移動先', '手数料', '予定', '共同'], ...rows].map(r => r.map(cell).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `scrum-wallet-${today()}.csv`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  snack(`${rows.length}件をCSVで保存しました。`);
+}
+
+/** 繰り返しの支出を「年にするといくら」で並べる（見直し用）。止めているものは入れない */
+function yearlyTable(recs) {
+  const rows = recs.filter(r => r.kind === 'spend' && r.active !== false).map(r => ({ r, y: +r.amount * (r.freq === 'yearly' ? 1 : 12) })).sort((a, b) => b.y - a.y);
+  if (!rows.length) return '';
+  const total = rows.reduce((s, x) => s + x.y, 0), max = rows[0].y;
+  return `<details class="card yearly"><summary><span>年にすると</span><span class="num">${yen(total)}</span><span class="muted">月あたり ${yen(Math.round(total / 12))}</span></summary>
+    <p class="muted" style="margin:4px 0 8px">繰り返しの支出を、1年分の額が大きい順に並べています。やめるものを考えるときに。</p>
+    ${rows.map(({ r, y }) => `<div class="yr"><span class="nm">${esc(r.name)}<small>${r.freq === 'yearly' ? '年1回' : `月 ${fmt(r.amount)}`}</small></span>
+      <span class="tr" aria-hidden="true"><b style="width:${y / max * 100}%"></b></span><span class="num">${fmt(y)}</span><span class="num muted">${Math.round(y / total * 100)}%</span></div>`).join('')}
+  </details>`;
 }

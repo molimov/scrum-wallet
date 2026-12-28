@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F2F4F1">
+<meta name="theme-color" content="#F2F4F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12161F" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
 <meta name="description" content="二人で使える家計簿。口座・カードの種類と金額だけで、お金の流れと真のお金を見る">
 <meta name="referrer" content="no-referrer">
 <!-- 読み込んでよい場所を決める（GitHub Pages はヘッダーを付けられないので meta で）。Supabase とフォントだけ（部品は frontend/vendor に同梱） -->
@@ -37,6 +39,7 @@
   </a>
   <h1 class="appbar-title" id="title"></h1>
   <span class="mode-chip" id="modeChip" hidden>デモ</span>
+  <span class="mode-chip" id="outChip" role="status" title="電波が戻ったら自動で送ります" hidden></span>
   <a class="icon-btn" href="#/settings" aria-label="設定"><span class="material-symbols-rounded">settings</span></a>
 </header>
 

@@ -1,7 +1,7 @@
 /** common.js — 複数の画面で使う部品（通帳の行・取引の詳細シート） */
 import { store } from '../store.js';
-import { esc, fmt, yen, md, wd, sheet, snack, today, num, once } from '../ui.js';
-import { byId, viaOf, accountName, cardCycle, shortfalls, whenLabel, balances } from '../money.js';
+import { esc, fmt, yen, md, wd, sheet, snack, today, num, once, sum } from '../ui.js';
+import { byId, viaOf, accountName, cardCycle, shortfalls, whenLabel, balances, fromName } from '../money.js';
 import { setSkip } from '../recur.js';
 
 /** 引き落とし前の残高不足の警告（7日前から当日まで） */
@@ -38,10 +38,10 @@ export function txRow(t, clickable = false) {
   let main, sub, sign = '−', cls = '';
   if (t.kind === 'spend') { main = t.memo || cat?.name || '支出'; sub = viaOf(t).name; }
   if (t.kind === 'income') { main = t.memo || cat?.name || '収入'; sub = accountName(t.account_id); sign = '+'; cls = 'inc'; }
-  if (t.kind === 'move') { main = t.memo || '移動'; sub = `${accountName(t.account_id)} → ${accountName(t.to_account_id)}${t.fee ? `・手数料 ${fmt(t.fee)}` : ''}`; sign = ''; }
+  if (t.kind === 'move') { main = t.memo || '移動'; sub = `${fromName(t)} → ${accountName(t.to_account_id)}${t.card_id ? '・カードでチャージ' : ''}${t.fee ? `・手数料 ${fmt(t.fee)}` : ''}`; sign = ''; }
   return `<div class="r ${t.planned ? 'plan' : ''} ${cls}" ${clickable ? `role="button" tabindex="0" data-tx="${t.id}"` : ''}>
     <span class="d">${md(t.date)}<br>${wd(t.date)}</span>
-    <span class="m">${cat ? `<i class="dot" style="--c:${cat.color}"></i>` : ''}${esc(main)}${t.planned ? '<span class="tag plan">予定</span>' : ''}${t.joint ? '<span class="tag">共同</span>' : ''}<small>${esc(sub)}</small></span>
+    <span class="m">${cat ? `<i class="dot" style="--c:${cat.color}"></i>` : ''}${esc(main)}${t.planned ? '<span class="tag plan">予定</span>' : ''}${t.joint ? '<span class="tag">共同</span>' : ''}${t._pending ? '<span class="tag">未送信</span>' : ''}<small>${esc(sub)}</small></span>
     <span class="a">${sign}${fmt(t.amount)}</span></div>`;
 }
 
@@ -58,7 +58,7 @@ export function txSheet(id) {
       ${cat ? `<div class="row"><span class="label">カテゴリ</span><span>${esc(cat.name)}</span></div>` : ''}
       ${t.kind === 'spend' ? `<div class="row"><span class="label">払い方</span><span>${esc(viaOf(t).name)}</span></div>` : ''}
       ${due ? `<div class="row"><span class="label">引き落とし</span><span>${md(due)}・${esc(accountName(card.account_id))}</span></div>` : ''}
-      ${t.kind === 'move' ? `<div class="row"><span class="label">移動</span><span>${esc(accountName(t.account_id))} → ${esc(accountName(t.to_account_id))}</span></div>` : ''}
+      ${t.kind === 'move' ? `<div class="row"><span class="label">${t.card_id ? 'チャージ' : '移動'}</span><span>${esc(fromName(t))} → ${esc(accountName(t.to_account_id))}</span></div>` : ''}
       ${t.pot_id ? `<div class="row"><span class="label">デート用のお金から</span><span>${esc(byId('pots', t.pot_id)?.name || '')}</span></div>` : ''}
       ${t.joint ? `<div class="row"><span class="label">共同財布</span><span>相手にも見えます</span></div>` : ''}
     </div>
@@ -67,7 +67,16 @@ export function txSheet(id) {
       <button class="btn danger" id="del">${rec ? 'この月だけなし' : '削除'}</button>
       ${t.planned ? '<button class="btn" id="done">使った（確定にする）</button>' : ''}
     </div>
-    ${rec ? '<button class="btn text block" id="stop">繰り返しごとやめる</button>' : ''}`, (dlg, close) => {
+    ${rec ? '<button class="btn text block" id="stop">繰り返しごとやめる</button>' : ''}
+    ${t.recurring_id ? '' : '<button class="btn text block" id="again">同じ内容で記入（日付は今日）</button>'}`, (dlg, close) => {
+    dlg.querySelector('#again')?.addEventListener('click', () => {
+      const p = t.kind === 'spend' ? { kind: 'spend', amount: +t.amount, cat: t.category_id, via: t.card_id ? `c:${t.card_id}` : `a:${t.account_id}`, memo: t.memo || '', joint: !!t.joint, pot: t.pot_id || null }
+        : t.kind === 'income' ? { kind: 'income', amount: +t.amount, incCat: t.category_id, incAcc: t.account_id, memo: t.memo || '' }
+        : { kind: 'move', amount: +t.amount, from: t.account_id || null, fromCard: t.card_id || null, to: t.to_account_id, fee: t.fee ? String(t.fee) : '', memo: t.memo || '' };
+      sessionStorage.setItem('wallet.prefill', JSON.stringify(p));
+      close();
+      if (location.hash === '#/add') dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/add';
+    });
     dlg.querySelector('#del').onclick = once(async () => {
       const copy = { ...t };   // 同じ番号で戻すので、「元に戻す」を2回押しても1件
       if (rec) {
@@ -86,5 +95,32 @@ export function txSheet(id) {
     }));
     const d = dlg.querySelector('#done');
     if (d) d.onclick = once(async () => { await store.put('txs', t.id, { planned: false, date: t.date > today() ? today() : t.date }); close(); snack('確定にしました。'); });
+  });
+}
+
+/** 記入を探す：メモ・カテゴリ・払い方の名前・金額で、すべての記入から探す（新しい順、最大200件） */
+export function searchSheet() {
+  sheet('記入を探す', `
+    <label class="field"><span>メモ・カテゴリ・口座やカードの名前・金額</span><input class="input" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="例：スタバ、食費、1280"></label>
+    <p class="label" id="qsum" role="status"></p>
+    <div class="book" id="qres"></div>`, (dlg, close) => {
+    const inp = dlg.querySelector('#q'), out = dlg.querySelector('#qres'), info = dlg.querySelector('#qsum');
+    const norm = v => String(v || '').normalize('NFKC').toLowerCase();
+    const text = t => norm([t.memo, byId('categories', t.category_id)?.name, t.kind === 'spend' ? viaOf(t).name : t.kind === 'move' ? fromName(t) : accountName(t.account_id), t.to_account_id && accountName(t.to_account_id)].join(' '));
+    const run = () => {
+      const q = norm(inp.value).trim();
+      if (!q) { info.textContent = ''; out.innerHTML = ''; return; }
+      const digits = q.replace(/[,¥円\s]/g, ''), isNum = /^\d+$/.test(digits);
+      const words = q.split(/\s+/);
+      const hit = store.data.txs.filter(t => (isNum && String(Math.round(+t.amount)).includes(digits)) || words.every(w => text(t).includes(w)))
+        .sort((a, b) => b.date.localeCompare(a.date));
+      const spend = sum(hit.filter(t => t.kind === 'spend' && !t.planned), t => +t.amount);
+      info.textContent = hit.length ? `${hit.length}件${spend ? `・支出の合計 ${yen(spend)}` : ''}${hit.length > 200 ? '（新しい200件を表示）' : ''}` : '見つかりませんでした。ことばを短くするか、金額で探してみてください。';
+      out.innerHTML = hit.slice(0, 200).map(t => txRow(t, true)).join('');
+    };
+    let timer; inp.oninput = () => { clearTimeout(timer); timer = setTimeout(run, 120); };
+    out.onclick = e => { const r = e.target.closest('[data-tx]'); if (!r) return; close(); txSheet(r.dataset.tx); };
+    out.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const r = e.target.closest('[data-tx]'); if (r) { e.preventDefault(); close(); txSheet(r.dataset.tx); } } };
+    setTimeout(() => inp.focus(), 50);
   });
 }

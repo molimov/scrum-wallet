@@ -10,6 +10,8 @@ import settingsView from './views/settings.js';
 import loginView from './views/login.js';
 import { registerSW, startSync } from './push.js';
 import './recur.js';   // 繰り返しの支出を予定にする
+import { introOnBoot } from './intro.js';
+import { kickoffWatch } from './kickoff.js';
 
 const ROUTES = {
   add:      { title: '記入', view: addView },
@@ -31,6 +33,7 @@ async function route() {
   $('#navbar').hidden = name === 'login';
   const root = $('#view');
   root.classList.toggle('wide', !!r.wide);
+  if ($('#sheet').open) $('#sheet').close();   // 画面を移ったら、開いていたシートは閉じる
   cleanup?.(); cleanup = null;
   root.innerHTML = '';
   try { cleanup = await r.view(root) || null; }
@@ -50,6 +53,13 @@ async function boot() {
   registerSW();
   startSync();
   addEventListener('hashchange', route);
+  // 電波がないときに取っておいた記入：件数を出し、つながったら送る
+  const outChip = $('#outChip'), showOut = () => { const n = store.pendingCount(); outChip.hidden = !n; outChip.textContent = `未送信 ${n}件`; };
+  store.onChange(showOut); showOut();
+  addEventListener('online', () => store.flushOutbox());
+  store.flushOutbox();
   route();
+  introOnBoot();
+  kickoffWatch();   // 相手が新しい積み立てを始めたら、一度だけ知らせる   // この端末で初めて開いたとき・二人がつながったときに、最初の動画を流す
 }
 boot();

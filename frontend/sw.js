@@ -4,20 +4,20 @@
  * ・Supabase など、お金のデータの通信には一切さわらない（保存もしない）。
  * ・通知の中身は「種類」だけが届く。金額・口座名・メモは通知に載らないので、
  *   通知を運ぶ会社（Apple / Google）にもロック画面にも出ない。文はこの中で組み立てる。 */
-const VERSION = 'v13';
+const VERSION = 'v15';
 const SHELL = `shell-${VERSION}`, ASSET = `asset-${VERSION}`;
 const PRECACHE = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/app.js', './js/store.js', './js/ui.js', './js/money.js', './js/config.js', './js/crypto.js', './js/quick.js', './js/bank.js', './js/push.js',
   './js/views/add.js', './js/views/spend.js', './js/views/ahead.js', './js/views/pair.js', './js/views/settings.js',
-  './js/views/login.js', './js/views/common.js', './js/views/keys.js', './js/fields.js', './js/recur.js',
+  './js/views/login.js', './js/views/common.js', './js/views/keys.js', './js/fields.js', './js/recur.js', './js/intro.js', './js/kickoff.js',
   './vendor/d3-7.9.0.min.js', './vendor/supabase-js-2.120.1.js',
   './img/icon/icon-192.png', './img/icon/favicon-64.png', './img/icon/mark.svg',
 ];
 const ASSET_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll(PRECACHE.map(u => new Request(u, { cache: 'reload' })))   // ブラウザの古い控えを使わず、必ず取り直す).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== SHELL && k !== ASSET).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -41,7 +41,8 @@ self.addEventListener('fetch', e => {
   if (!same) return;   // Supabase などは素通し（保存しない）
   e.respondWith((async () => {
     try {
-      const res = await fetch(req);
+      // ブラウザの控え（GitHub Pages は10分）を使うと、更新直後に新旧の JS が混ざるので、毎回サーバーに確かめる
+      const res = await fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' }));
       if (res.ok) (await caches.open(SHELL)).put(req, res.clone());
       return res;
     } catch {
